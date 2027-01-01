@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="needs-server" content="1">
+<title>העץ המשפחתי</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141b18);--field:light-dark(#f5f7f4,#19221e);--card:light-dark(#fff,#1f2a25);--ink:light-dark(#1d2823,#eef2ec);--soft:light-dark(#5d6b63,#a9b8af);--line:light-dark(#d5ddd6,#3a4a42);--act:light-dark(#24473a,#c5d8c9);--onact:light-dark(#fff,#16211c);--c:#24473a;--f:#fff;--half1:light-dark(#e6efe7,#1a2a22);--half2:light-dark(#f4e9ee,#2c1e26);--serif:"Frank Ruhl Libre","David Libre",David,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+[style*="--c"]{--t:light-dark(var(--c),color-mix(in srgb,var(--c) 48%,#fff))}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Assistant,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.12;margin:0;text-wrap:balance}
+h2{font-size:42px;font-weight:300}h3{font-size:24px}p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--act);outline-offset:3px}
+.btn{min-height:44px;padding:8px 20px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:3px;font-weight:600;transition:border-color .2s,background .2s}
+.btn:hover{border-color:var(--act)}
+.btn.main{background:var(--act);border-color:var(--act);color:var(--onact)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.soft{color:var(--soft)}
+header{padding:24px 28px 8px;flex:none;position:relative;text-align:center}
+header h1{font-size:50px;font-weight:300}
+header .top{display:grid;justify-items:center}
+header .btn{position:absolute;inset-inline-end:28px;top:32px}
+#stats{color:var(--soft);min-height:27px;margin-top:4px}
+#art{position:absolute;top:22px;left:50%;width:760px;height:84px;margin-left:-380px;fill:none;stroke:light-dark(#5f7f6d,#8fae9c);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#nav{display:flex;justify-content:center;gap:30px;padding:0 20px;flex:none;border-bottom:1px solid var(--line);position:relative}
+#nav button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:8px 2px;min-height:48px;color:var(--soft);font-weight:600}
+#nav button:hover{color:var(--ink)}
+#nav button[aria-current=page]{color:var(--ink);border-color:var(--act)}
+#nav svg{display:none;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#nav .s{display:none}
+main{flex:1;overflow:auto;display:flex;flex-direction:column;position:relative}
+.wrap{width:100%;max-width:1040px;margin:0 auto;padding:40px 20px 70px}
+.wrap>*+*{margin-top:34px}
+#tools{position:absolute;bottom:20px;inset-inline-end:20px;display:flex;background:var(--card);border:1px solid var(--line);border-radius:3px;z-index:2}
+#tools .btn{border:0;padding:8px 17px}#tools .btn+.btn{border-inline-start:1px solid var(--line);border-radius:0}
+#tip{position:absolute;bottom:28px;inset-inline-start:24px;color:var(--soft);font-size:16px;z-index:2;pointer-events:none;background:var(--field);padding:2px 8px}
+#scroll{flex:1;overflow:auto;background:var(--field);min-height:260px;cursor:grab}
+#scroll.drag{cursor:grabbing;user-select:none}
+#canvas{position:relative;margin:auto;transform-origin:0 0;direction:ltr}
+#canvas svg{position:absolute;inset:0}
+#canvas path{fill:none;stroke:var(--t);stroke-width:1.4}
+#canvas path.rings{fill:var(--card)}
+#nav button[aria-pressed=true]{color:var(--onact);background:var(--act);border-color:var(--act);padding-inline:14px;border-radius:3px 3px 0 0}
+.node.solo{opacity:.38}
+.half{position:absolute;top:16px;z-index:2;border:1px solid var(--line);border-radius:3px;background:var(--card);padding:8px 18px;min-height:44px;font:500 21px/1.2 var(--serif);text-align:start}
+.half small{display:block;font:400 14px/1.4 Assistant,Arial,sans-serif;color:var(--soft)}
+.h1{inset-inline-start:20px}.h2{inset-inline-end:20px}
+.node{position:absolute;width:108px;height:128px;background:none;border:0;border-radius:3px;padding:4px 0 0;display:flex;flex-direction:column;align-items:center;gap:6px;direction:rtl;line-height:1.1;font-size:13px}
+.node b{font:500 17px/1.05 var(--serif);text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+.node.long b{font-size:14.5px;-webkit-line-clamp:3}
+.node .face{transition:box-shadow .25s}
+.node:hover .face,.node.me .face{box-shadow:0 0 0 4px var(--field),0 0 0 5.5px var(--t)}
+.node.src::after{content:"i";position:absolute;top:56px;left:70px;width:21px;height:21px;border-radius:50%;background:var(--t);color:var(--field);font:500 15px/20px var(--serif)}
+a{color:var(--act);font-weight:600;text-underline-offset:3px;overflow-wrap:anywhere}
+.first #canvas{animation:fade 1s ease-out}
+@keyframes fade{from{opacity:0}}
+.face{flex:none;width:72px;height:72px;border-radius:50%;background:var(--card);color:var(--t);display:grid;place-items:center;font:300 34px/1 var(--serif);overflow:hidden;border:1.4px solid var(--t)}
+.face img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.dashed{border:1px dashed var(--soft);background:none;color:var(--act);border-radius:3px;min-height:68px;padding:8px 20px;font-weight:600}
+.dashed:hover{border-style:solid}
+.chip{display:flex;align-items:center;gap:14px;text-align:start;border:1px solid var(--line);background:var(--card);border-radius:3px;padding:7px 9px 7px 20px;min-height:68px;font:500 19px/1.25 var(--serif);transition:border-color .2s}
+.chip:hover{border-color:var(--t)}
+.chip .face{width:52px;height:52px;font-size:25px}
+.chip small{display:block;font:400 15px/1.35 Assistant,Arial,sans-serif;color:var(--soft)}
+.kin h3{margin-bottom:14px}
+.person{background:var(--field)}
+.person .in{max-width:1040px;margin:auto;padding:44px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:26px 44px}
+.person .face{width:216px;height:270px;border-radius:108px 108px 3px 3px;font-size:120px;padding:7px}
+.person .face img{border-radius:101px 101px 1px 1px}
+.person h2{font-size:clamp(42px,6vw,66px)}
+.person .txt{flex:1 1 300px}.txt>*+*{margin-top:16px}
+.bio{white-space:pre-wrap;max-width:64ch;overflow-wrap:anywhere}
+.person .bio{font:400 20px/1.55 var(--serif)}
+.shots{columns:4 210px;column-gap:20px}
+.shot{border:0;background:none;padding:0;text-align:start;line-height:1.35;font-size:16px;width:100%;break-inside:avoid;margin-bottom:24px}
+.shot span{display:block;min-height:110px;overflow:hidden;background:var(--field);margin-bottom:8px}
+.shot img{width:100%;display:block;transition:opacity .25s}.shot:hover img{opacity:.86}
+.list{list-style:none;margin:0;padding:0}
+.list li{padding:18px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+input,textarea,select{width:100%;min-height:48px;padding:9px 13px;border:1px solid light-dark(#a9b6ad,#55685e);border-radius:3px;background:var(--bg);font-size:17px}
+input:focus,textarea:focus,select:focus{border-color:var(--act);outline:1px solid var(--act)}
+textarea{min-height:120px;resize:vertical}
+#fresh>*+*{margin-top:16px}label{display:block;font-weight:600}label>*{margin-top:5px;font-weight:400}
+dialog{border:0;border-radius:4px;padding:32px;width:min(590px,calc(100vw - 24px));max-height:92dvh;overflow:auto;background:var(--bg);color:var(--ink)}
+dialog[open]{animation:fade .25s}
+dialog h2{font-size:34px}
+dialog::backdrop{background:#141b18b8}
+dialog form>*+*{margin-top:18px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+#big{display:block;max-width:100%;max-height:52dvh;margin:0 auto}
+.pick{display:flex;flex-wrap:wrap;gap:8px;max-height:190px;overflow:auto;padding:4px}
+.pick label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:3px;padding:4px 13px;min-height:44px;font-weight:400}
+.pick label:has(:checked){border-color:var(--act);background:var(--field)}
+.pick input{width:17px;min-height:17px;height:17px;margin:0;accent-color:#24473a}
+#toast{position:fixed;bottom:96px;inset-inline:16px;margin:auto;width:fit-content;max-width:460px;background:var(--act);color:var(--onact);padding:13px 26px;border-radius:3px;z-index:9}
+#toast:empty{display:none}
+.err{color:light-dark(#a3242f,#ffa9ad);font-weight:600}.err:empty{display:none}
+@media(max-width:900px){#art{display:none}header{text-align:start}header .top{justify-items:start}}
+@media(max-width:640px){
+header{padding:14px 18px 12px;border-bottom:1px solid var(--line)}header h1{font-size:34px}header .btn{top:20px;inset-inline-end:18px;padding:8px 15px}#stats{font-size:15px;margin:0;min-height:24px}
+h2{font-size:36px}.wrap{padding-top:30px}
+#nav{order:3;padding:3px 4px 6px;gap:0;border:0;border-top:1px solid var(--line)}
+#nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 5px;font-size:13px;line-height:1.3;border:0;margin:0}
+#nav svg{display:block}#nav button[aria-pressed=true]{padding-inline:0;border-radius:6px}#nav button[aria-current=page]{color:var(--act);font-weight:700}#nav button[aria-current=page] svg{stroke-width:2.2}
+#nav .s{display:inline}#nav .l{display:none}
+.person .in{justify-content:center;padding:30px 18px}.person .face{width:168px;height:210px;font-size:92px}.person .txt{text-align:center}.person .row{justify-content:center}
+#tip{display:none}.half{font-size:17px;padding:6px 12px;top:10px;max-width:44vw;pointer-events:none}.h1{inset-inline-start:10px}.h2{inset-inline-end:10px}#tools{inset-inline:auto 10px}#tools .btn{padding:8px 13px}dialog{padding:24px 20px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <svg id="art" viewBox="0 0 760 84" aria-hidden="true"></svg>
+  <div class="top"><div><h1>העץ המשפחתי</h1><p id="stats"></p></div><button class="btn" data-act="share">שיתוף האתר</button></div>
+</header>
+<nav aria-label="חלקי האתר" id="nav"></nav>
+<main id="main"><div class="wrap"><p>טוען את העץ…</p></div></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+{
+var KEY = '__KEY__';
+var D = { people: [], couples: [], photos: [], memories: [], findings: [], log: [], link: '' };
+var view = 'tree', focus = '', zoom = 0, thumbs = {}, asked = {}, who = '', P = {}, loadedAt = 0, treePos = null;
+var TABS = [
+  ['tree', 'העץ המלא', 'העץ', '<circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4M5 16q0-4 4-4h6q4 0 4 4"/>'],
+  ['person', 'לפי אדם', 'אדם', '<circle cx="12" cy="8" r="4"/><path d="M4 21q0-7 8-7t8 7"/>'],
+  ['all', 'כולם', 'כולם', '<circle cx="9" cy="8" r="3.5"/><path d="M2 20q0-6 7-6t7 6M16 5q3 .5 3 3.500t-3 3.500M18 14.500q4 1 4 5.500"/>'],
+  ['album', 'אלבום', 'אלבום', '<rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 18l5-5 3 3 4-5 5 5"/>'],
+  ['gaps', 'עוזרים לגלות', 'לגלות', '<circle cx="10.500" cy="10.500" r="7"/><path d="M16 16l5 5M8.500 9q.3-2 2-2t2 1.800q0 1.200-2 2.200M10.500 14v.1"/>'],
+  ['log', 'עדכונים', 'עדכונים', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>']
+];
+/* צבע לכל קבוצת אחים, מי שאין לו הורים בעץ מקבל את הצבע של ילדיו או של בן הזוג */
+var COLORS = ['#24473a', '#7a3448', '#2d4f7c', '#85601f', '#5b4379', '#2c6673', '#8a452c', '#52652a', '#6d5646'];
+var TONE = {};
+var famKey = function (p) { return p.parents.slice().sort().join('+'); };
+function tones() {
+  TONE = {}; var fam = {}, n = 0;
+  D.people.forEach(function (p) { var k = famKey(p); if (k && !(k in fam)) fam[k] = n++; });
+  D.people.forEach(function (p) { if (p.parents.length) TONE[p.id] = fam[famKey(p)]; });
+  D.people.forEach(function (p) { if (TONE[p.id] === undefined) { var k = kidsOf(p.id)[0]; if (k) TONE[p.id] = TONE[k]; } });
+  D.people.forEach(function (p) { if (TONE[p.id] === undefined) { var c = couplesOf(p.id).map(function (c) { return TONE[otherOf(c, p.id)]; }).find(function (t) { return t !== undefined; }); TONE[p.id] = c === undefined ? n++ : c; } });
+}
+var color = function (id) { return COLORS[(TONE[id] || 0) % COLORS.length]; };
+var tone = function (id) { return '--c:' + color(id); };
+var main = document.getElementById('main'), dlg = document.getElementById('dlg'), toastEl = document.getElementById('toast');
+try { who = localStorage.getItem('family-who') || ''; } catch (e) {}
+
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+var byId = function (list, id) { return list.find(function (x) { return x.id === id; }); };
+var full = function (p) { return p ? (p.first + ' ' + p.last).trim() : ''; };
+var uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
+
+/* ---------- שרת ---------- */
+function call(action, data) {
+  return new Promise(function (ok, no) {
+    google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
+      no(new Error(String(e && e.message || e).replace(/^(Error|Exception): /, '')));
+    }).api(KEY, action, data || {});
+  });
+}
+function take(d) {
+  D = d; P = {}; loadedAt = Date.now();
+  D.people.forEach(function (p) { P[p.id] = p; });
+  D.people.forEach(function (p) { p.parents = p.parents.filter(function (x) { return P[x]; }); });
+  D.couples = D.couples.filter(function (c) { return P[c.a] && P[c.b]; });
+  if (!P[focus]) focus = D.people[0] ? D.people[0].id : '';
+  tones();
+  document.getElementById('stats').textContent = D.people.length + ' בני משפחה' + (D.photos.length ? ' · ' + (D.photos.length === 1 ? 'תמונה אחת' : D.photos.length + ' תמונות') : '') + (D.memories.length ? ' · ' + (D.memories.length === 1 ? 'זיכרון אחד' : D.memories.length + ' זיכרונות') : '');
+}
+async function save(action, data) {
+  data.by = who;
+  var d = await call(action, data);
+  take(d);
+  return d.newId;
+}
+function toast(t) { toastEl.textContent = t; clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.textContent = ''; }, 4000); }
+
+/* ---------- קרבה ---------- */
+var kidsOf = function (id) { return D.people.filter(function (p) { return p.parents.includes(id); }).map(function (p) { return p.id; }); };
+var sibsOf = function (id) { return uniq([].concat.apply([], P[id].parents.map(kidsOf))).filter(function (x) { return x !== id; }); };
+var couplesOf = function (id) { return D.couples.filter(function (c) { return c.a === id || c.b === id; }); };
+var otherOf = function (c, id) { return c.a === id ? c.b : c.a; };
+function hint(p) {
+  var b = [];
+  if (p.birth || p.death) b.push(dates(p));
+  if (!p.last) {
+    var q = p.parents.some(function (x) { return /\?/.test(P[x].first); }), kin = q && sibsOf(p.id).map(function (x) { return P[x]; }).find(function (x) { return x.last; });
+    if (kin) b.push('מהאחים של ' + full(kin));
+    else if (p.parents.length && !q) b.push('הורים: ' + p.parents.map(function (x) { return P[x].first; }).join(' ו'));
+    else { var c = couplesOf(p.id)[0]; if (c) b.push((c.status === 'לשעבר' ? 'לשעבר עם ' : 'בזוגיות עם ') + full(P[otherOf(c, p.id)])); }
+  }
+  return b.join(' · ');
+}
+function dates(p) { return p.death ? (p.birth ? p.birth + ' עד ' : 'פטירה: ') + p.death : p.birth ? 'לידה: ' + p.birth : ''; }
+
+/** בעץ מספיקה השנה */
+var year = function (d) { var m = /\d{4}/.exec(d); return m ? m[0] : d; };
+
+/* ---------- רכיבים ---------- */
+function face(p) { return '<span class="face"' + (p.portrait ? ' data-img="' + esc(p.portrait) + '"' : '') + '>' + esc(/\?/.test(p.first) ? '?' : p.first.charAt(0)) + '</span>'; }
+function chip(id, extra) {
+  var p = P[id], h = extra || hint(p);
+  return '<button class="chip" style="' + tone(id) + '" data-go="' + esc(id) + '">' + face(p) + '<span>' + esc(full(p)) + (h ? '<small>' + esc(h) + '</small>' : '') + '</span></button>';
+}
+function shot(f) {
+  var cap = f.caption || f.people.filter(function (x) { return P[x]; }).map(function (x) { return full(P[x]); }).join(', ') || 'מי בתמונה?';
+  return '<button class="shot" data-photo="' + esc(f.id) + '"><span data-img="' + esc(f.id) + '"></span>' + esc(cap + (f.year ? ' (' + f.year + ')' : '')) + '</button>';
+}
+var act = function (a, label, cls, extra) { return '<button class="' + (cls || 'btn') + '" data-act="' + a + '" ' + (extra || '') + '>' + label + '</button>'; };
+
+async function images() {
+  var spots = [].slice.call(document.querySelectorAll('[data-img]')), need = [];
+  spots.forEach(function (s) {
+    var id = s.dataset.img;
+    if (thumbs[id]) { paint(s, thumbs[id]); }
+    else if (!asked[id]) { asked[id] = 1; need.push(id); }
+  });
+  for (var i = 0; i < need.length; i += 12) {
+    var part = need.slice(i, i + 12);
+    try {
+      var got = await call('images', { ids: part });
+      Object.keys(got).forEach(function (id) { thumbs[id] = got[id]; });
+      document.querySelectorAll('[data-img]').forEach(function (s) { if (got[s.dataset.img]) paint(s, got[s.dataset.img]); });
+    } catch (e) { part.forEach(function (id) { delete asked[id]; }); }
+  }
+}
+function paint(s, b64) {
+  var im = new Image(); im.alt = ''; im.src = 'data:image/jpeg;base64,' + b64;
+  s.replaceChildren(im); s.removeAttribute('data-img');
+}
+
+/* ---------- סידור העץ ---------- */
+var W = 108, H = 128, GAP = 14, PAIR = 14, MID = 40, R = 11;
+/**
+ * שני חצאים: מחלק את המשפחה לצד של a (0), לצאצאים המשותפים (1) ולצד של b (2).
+ * מי שלא קשור לאף אחד מהצדדים לא מקבל צד.
+ */
+function halves(a, b) {
+  var side = {}, mates = function (i) { return couplesOf(i).map(function (c) { return otherOf(c, i); }); };
+  side[a] = 0; side[b] = 2;
+  var down = kidsOf(a).filter(function (k) { return P[k].parents.includes(b); });
+  while (down.length) {
+    var k = down.pop(); if (side[k] !== undefined) continue;
+    side[k] = 1; mates(k).forEach(function (m) { if (side[m] === undefined) side[m] = 1; });
+    down = down.concat(kidsOf(k));
+  }
+  var todo = [a, b];
+  while (todo.length) {
+    var x = todo.shift();
+    P[x].parents.concat(kidsOf(x), mates(x)).forEach(function (y) { if (side[y] === undefined) { side[y] = side[x]; todo.push(y); } });
+  }
+  return side;
+}
+function layout(duo) {
+  var side = duo ? halves(duo.a, duo.b) : null, inn = function (i) { return !side || side[i] !== undefined; };
+  var PP = D.people.filter(function (p) { return inn(p.id); }), CC = D.couples.filter(function (c) { return inn(c.a) && inn(c.b); });
+  var par = function (i) { return P[i].parents.filter(inn); };
+  var ids = PP.map(function (p) { return p.id; }), adj = {}, gen = {};
+  ids.forEach(function (i) { adj[i] = []; gen[i] = 0; });
+  var link = function (a, b) { if (a !== b && !adj[a].includes(b)) { adj[a].push(b); adj[b].push(a); } };
+  CC.forEach(function (c) { link(c.a, c.b); });
+  ids.forEach(function (i) { var q = par(i); if (q.length > 1) link(q[0], q[1]); });
+  // דורות
+  var kids = {}; ids.forEach(function (i) { kids[i] = kidsOf(i).filter(inn); });
+  // אחים מופיעים באותה שורה, אלא אם נישואים בין דורות לא מאפשרים את זה
+  var level = true, sibs = {}; ids.forEach(function (i) { sibs[i] = sibsOf(i).filter(inn); });
+  var settle = function () {
+    for (var n = 0, moved = true; moved && n < 60; n++) {
+      moved = false;
+      ids.forEach(function (i) {
+        var g = gen[i];
+        par(i).forEach(function (q) { g = Math.max(g, gen[q] + 1); });
+        adj[i].concat(level ? sibs[i] : []).forEach(function (q) { g = Math.max(g, gen[q]); });
+        if (g > gen[i]) { gen[i] = g; moved = true; }
+      });
+    }
+    return !moved;
+  };
+  if (!settle()) { level = false; ids.forEach(function (i) { gen[i] = 0; }); settle(); }
+  // קבוצות של בני זוג
+  var cl = [], of = {};
+  ids.forEach(function (i) {
+    if (of[i]) return;
+    var set = [], todo = [i], seen = {};
+    while (todo.length) { var x = todo.pop(); if (seen[x]) continue; seen[x] = 1; set.push(x); adj[x].forEach(function (y) { if (!seen[y]) todo.push(y); }); }
+    var start = set.find(function (x) { return adj[x].length < 2; }) || set[0], order = [], s2 = {};
+    var walk = function (x) { if (s2[x]) return; s2[x] = 1; order.push(x); adj[x].forEach(walk); };
+    var mid2 = duo && seen[duo.a];
+    if (mid2) { s2[duo.b] = 1; walk(duo.a); order.reverse(); s2[duo.b] = 0; walk(duo.b); } else walk(start);
+    var c = { m: order, x: 0, side: mid2 ? 1 : side ? side[order[0]] : 0, duo: mid2 };
+    order.forEach(function (x) { of[x] = c; });
+    cl.push(c);
+  });
+  // קבוצה של אחים ובני זוג יורדת עד מעל הילדים שלה, וההורים יורדים אחריה
+  for (var r = 0; r < 12; r++) {
+    var done = {};
+    ids.forEach(function (i) {
+      if (done[i]) return;
+      var grp = [], todo = [i];
+      while (todo.length) { var x = todo.pop(); if (done[x]) continue; done[x] = 1; grp.push(x); todo = todo.concat(adj[x], level ? sibs[x] : []); }
+      var k = [].concat.apply([], grp.map(function (q) { return kids[q]; }));
+      if (!k.length) return;
+      var g = Math.min.apply(null, k.map(function (q) { return gen[q]; })) - 1;
+      if (g > gen[i]) grp.forEach(function (q) { gen[q] = g; });
+    });
+    settle();
+  }
+  // משפחות: זוג הורים וילדיהם
+  var un = {};
+  ids.forEach(function (i) {
+    var q = par(i); if (!q.length) return;
+    var k = q.slice().sort().join('+');
+    (un[k] = un[k] || { p: q, k: [] }).k.push(i);
+  });
+  un = Object.keys(un).map(function (k) { return un[k]; });
+  // קו ישיר: הורים, סבים וכן הלאה של הזוג. הם נשארים קרובים לאמצע
+  var direct = {};
+  if (duo) { var up = [duo.a, duo.b]; while (up.length) { var d0 = up.pop(); if (direct[d0]) continue; direct[d0] = 1; up = up.concat(par(d0)); } }
+  // הסדר מהאמצע החוצה: קו ישיר, אחים של הזוג, כל השאר
+  if (duo) cl.forEach(function (c) {
+    if (c.duo || c.side === 1) return;
+    var close = sibsOf(duo.a).concat(sibsOf(duo.b));
+    var far = c.m.some(function (i) { return direct[i]; }) ? 0 : c.m.some(function (i) { return close.includes(i); }) ? 1 : 2;
+    c.side = c.side === 0 ? (2 - far) / 10 : 2 + far / 10;
+  });
+  var rows = [];
+  cl.forEach(function (c) { var g = gen[c.m[0]]; (rows[g] = rows[g] || []).push(c); });
+  for (var z = 0; z < rows.length; z++) rows[z] = (rows[z] || []).sort(function (a, b) { return a.side - b.side; });
+  var pos = {};
+  var index = function (row) { var n = 0; row.forEach(function (c) { c.m.forEach(function (i) { pos[i] = n++; }); }); };
+  var mid = function (u) { return (pos[u.p[0]] + pos[u.p[u.p.length - 1]]) / 2; };
+  rows.forEach(index);
+  var pairs = rows.map(function () { return []; });
+  un.forEach(function (u) { u.k.forEach(function (k) { pairs[gen[k]].push([u, k]); }); });
+  var costAt = function (g) {
+    if (!pairs[g]) return 0;
+    var e = pairs[g].map(function (q) { return [mid(q[0]), pos[q[1]], direct[q[1]] ? 1.1 : direct[q[0].p[0]] ? .16 : .06]; }), n = 0;
+    for (var i = 0; i < e.length; i++) {
+      n += Math.abs(e[i][0] - e[i][1]) * e[i][2];
+      for (var j = 0; j < i; j++) if ((e[i][0] - e[j][0]) * (e[i][1] - e[j][1]) < 0) n++;
+    }
+    return n;
+  };
+  var bary = function (row, up) {
+    row.forEach(function (c) {
+      var v = [];
+      un.forEach(function (u) {
+        if (up) u.k.forEach(function (k) { if (of[k] === c) v.push(mid(u)); });
+        else if (of[u.p[0]] === c) u.k.forEach(function (k) { v.push(pos[k]); });
+      });
+      c.b = v.length ? v.reduce(function (a, b) { return a + b; }) / v.length : pos[c.m[0]];
+    });
+    row.sort(function (a, b) { return a.side - b.side || a.b - b.b; }); index(row);
+  };
+  var tidy = function () {
+  for (var s = 0; s < 6; s++) {
+    rows.forEach(function (row, g) { if (g) bary(row, true); });
+    for (var g2 = rows.length - 2; g2 >= 0; g2--) bary(rows[g2], false);
+  }
+  // שיפור מקומי: היפוך זוגות והזזת קבוצות כדי למנוע הצטלבות קווים
+  for (var pass = 0, better = true; better && pass < (ids.length > 250 ? 1 : 10); pass++) {
+    better = false;
+    rows.forEach(function (row, g) {
+      var here = function () { index(row); return costAt(g) + costAt(g + 1); }, best = here();
+      var reach = ids.length > 120 ? 6 : 40;
+      for (var i = 0; i < row.length; i++) {
+        if (!row[i].duo) {
+          row[i].m.reverse();
+          var f = here(); if (f < best - 1e-9) { best = f; better = true; } else row[i].m.reverse();
+        }
+        for (var j = Math.max(0, i - reach); j < Math.min(row.length, i + reach); j++) {
+          if (j === i || row[j].side !== row[i].side) continue;
+          var c = row.splice(i, 1)[0]; row.splice(j, 0, c);
+          var t = here();
+          if (t < best - 1e-9) { best = t; better = true; break; }
+          row.splice(j, 1); row.splice(i, 0, c);
+        }
+      }
+      index(row);
+    });
+  }
+  };
+  // כמה נקודות פתיחה שונות, תמיד אותן אחת, ובוחרים את הסידור הנקי ביותר
+  var seed = 7, rnd = function () { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
+  var bestAll = Infinity, keep = null, tries = ids.length < 90 ? 60 : ids.length < 140 ? 40 : ids.length < 200 ? 8 : 1;
+  for (var t0 = 0; t0 < tries; t0++) {
+    if (t0) rows.forEach(function (row) { for (var i = row.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), c = row[i]; row[i] = row[j]; row[j] = c; } row.sort(function (a, b) { return a.side - b.side; }); index(row); });
+    tidy();
+    var sum = rows.reduce(function (n, row, g) { return n + costAt(g); }, 0);
+    if (sum < bestAll - 1e-9) { bestAll = sum; keep = rows.map(function (row) { return row.map(function (c) { return [c, c.m.slice()]; }); }); }
+  }
+  rows = keep.map(function (row) { return row.map(function (q) { q[0].m = q[1]; return q[0]; }); });
+  rows.forEach(index);
+  // מיקום אופקי
+  var off = function (i) { return of[i].m.indexOf(i) * (W + PAIR); };
+  var wid = function (c) { return c.m.length * (W + PAIR) - PAIR; };
+  var cx = function (i) { return of[i].x + off(i) + W / 2; };
+  var ux = function (u) { return (cx(u.p[0]) + cx(u.p[u.p.length - 1])) / 2; };
+  var fam = function (a, b) { return a.m.some(function (i) { return par(i).some(function (q) { return b.m.some(function (j) { return P[j].parents.includes(q); }); }); }); };
+  // בתצוגת שני חצאים כל שורה מחולקת לשלושה קטעים: צד, אמצע, צד
+  var segs = function (row) { return duo ? [0, 1, 2].map(function (n) { return row.filter(function (c) { return Math.floor(c.side) === n; }); }) : [row]; };
+  rows.forEach(function (whole) { segs(whole).forEach(function (row) { var x = 0; row.forEach(function (c, i) { c.x = x; c.s = x; x += wid(c) + (row[i + 1] && fam(c, row[i + 1]) ? GAP : GAP * 2.5); }); }); });
+  var place = function (row, useUp, useDown) {
+    if (!duo) return settleX(row, useUp, useDown, -1e9, 1e9);
+    var g = segs(row), lo = -24, hi = 24;
+    if (g[1].length) {
+      if (g[1][0].duo) g[1][0].x = -(off(duo.a) + W + PAIR / 2);
+      else settleX(g[1], useUp, useDown, -1e9, 1e9);
+      var last = g[1][g[1].length - 1];
+      lo = Math.min(lo, g[1][0].x - GAP * 2.5); hi = Math.max(hi, last.x + wid(last) + GAP * 2.5);
+    }
+    settleX(g[0], useUp, useDown, -1e9, lo);
+    settleX(g[2], useUp, useDown, hi, 1e9);
+  };
+  var settleX = function (row, useUp, useDown, lo, hi) {
+    if (!row.length) return;
+    var end = row[row.length - 1], top = hi - end.s - wid(end);
+    var blocks = [];
+    row.forEach(function (c) {
+      var v = 0, w = 0;
+      un.forEach(function (u) {
+        if (useUp) u.k.forEach(function (k) { if (of[k] === c) { var q = (direct[k] ? 6 : 1) / Math.sqrt(u.k.length); v += q * (ux(u) - off(k) - W / 2); w += q; } });
+        if (useDown && of[u.p[0]] === c) {
+          var xs = u.k.map(cx), t = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
+          var heir = u.k.find(function (k) { return direct[k]; });
+          if (heir) { v += 12 * (cx(heir) - (ux(u) - c.x)); w += 12; }
+          v += 2 * (t - (ux(u) - c.x)); w += 2;
+        }
+      });
+      if (!w) { w = .01; v = c.x * w; }
+      blocks.push({ d: v / w - c.s, w: w, n: 1 });
+      while (blocks.length > 1 && blocks[blocks.length - 2].d > blocks[blocks.length - 1].d) {
+        var b = blocks.pop(), a = blocks.pop();
+        blocks.push({ d: (a.d * a.w + b.d * b.w) / (a.w + b.w), w: a.w + b.w, n: a.n + b.n });
+      }
+    });
+    var i = 0;
+    blocks.forEach(function (b) { for (var n = 0; n < b.n; n++) { row[i].x = row[i].s + Math.max(lo, Math.min(top, b.d)); i++; } });
+  };
+  for (var it = 0; it < 40; it++) {
+    rows.forEach(function (row) { place(row, true, it % 2 === 0); });
+    for (var q = rows.length - 1; q >= 0; q--) place(rows[q], it % 2 === 1, true);
+  }
+  var xs = cl.map(function (c) { return c.x; }), min = Math.min.apply(null, xs), max = Math.max.apply(null, cl.map(function (c) { return c.x + wid(c); }));
+  // קווים: לכל משפחה מסלול אופקי משלה בין הדורות
+  var width = max - min + 80, flip = function (x) { return width - 40 - (x - min); };
+  var lanes = rows.map(function () { return []; }), top = [];
+  un.forEach(function (u) {
+    var a = [ux(u)].concat(u.k.map(cx)); u.lo = Math.min.apply(null, a); u.hi = Math.max.apply(null, a);
+    u.g = Math.min.apply(null, u.k.map(function (k) { return gen[k]; }));
+  });
+  un.sort(function (a, b) { return (a.hi - a.lo) - (b.hi - b.lo); }).forEach(function (u) {
+    var L = lanes[u.g], n = 0;
+    while (L[n] && L[n].some(function (v) { return v.lo < u.hi + 8 && u.lo < v.hi + 8; })) n++;
+    (L[n] = L[n] || []).push(u); u.lane = n;
+  });
+  var y = duo ? 105 : 30;
+  rows.forEach(function (row, g) { y += g ? H + 44 + Math.max(0, lanes[g].length - 1) * 13 : 0; top[g] = y; });
+  var path = '', rings = '';
+  CC.forEach(function (c) {
+    var a = flip(cx(c.a)), b = flip(cx(c.b)), ty = top[gen[c.a]] + MID, m = (a + b) / 2, k = kidsOf(c.a).find(function (i) { return P[i].parents.includes(c.b); }), col = color(k || c.a);
+    path += '<path style="--c:' + col + '"' + (c.status === 'לשעבר' ? ' stroke-dasharray="3 5"' : '') + ' d="M' + a + ' ' + ty + 'H' + b + '"/>';
+    if (c.status === 'נשואים' || c.status === 'בני זוג') rings += '<path class="rings" style="--c:' + col + '" d="M' + (m - 9.5) + ' ' + ty + 'a6 6 0 1 1 12 0a6 6 0 1 1-12 0zM' + (m - 2.5) + ' ' + ty + 'a6 6 0 1 1 12 0a6 6 0 1 1-12 0z"/>';
+  });
+  un.forEach(function (u) {
+    var sx = flip(ux(u)), g0 = gen[u.p[0]], from = top[g0] + (u.p.length > 1 ? MID : H - (P[u.p[0]].birth || P[u.p[0]].death ? 0 : full(P[u.p[0]]).length > 13 ? 8 : 26)), bus = top[u.g] - 20 - u.lane * 13;
+    path += '<path style="--c:' + color(u.k[0]) + '" d="' + u.k.map(function (k) {
+      var x = flip(cx(k)), d = x - sx, q = Math.min(R, Math.abs(d) / 2) * (d < 0 ? -1 : 1), a = Math.abs(q), to = top[gen[k]] + 4;
+      return 'M' + sx + ' ' + from + 'V' + (bus - a) + 'Q' + sx + ' ' + bus + ' ' + (sx + q) + ' ' + bus + 'H' + (x - q) + 'Q' + x + ' ' + bus + ' ' + x + ' ' + (bus + a) + 'V' + to;
+    }).join('') + '"/>';
+  });
+  path += rings;
+  var at = {}; ids.forEach(function (i) { at[i] = [flip(cx(i)) - W / 2, top[gen[i]]]; });
+  var sides = [0, 0, 0]; if (side) ids.forEach(function (i) { sides[side[i]]++; });
+  return { at: at, w: width, h: y + H + 95, path: path, seam: duo ? flip(0) : 0, sides: sides, out: D.people.length - ids.length };
+}
+
+/* ---------- מסכים ---------- */
+var L = null, shown = false, duo = null, pairMode = false;
+var VIEWS = {
+  tree: function () {
+    if (duo && !(P[duo.a] && P[duo.b])) duo = null;
+    var slot = 'family-layout-4' + (duo ? 'h' : '');
+    var sig = JSON.stringify([duo, D.people.map(function (p) { return [p.id, p.parents]; }), D.couples.map(function (c) { return [c.a, c.b, c.status]; })]);
+    if (!L || L.sig !== sig) {
+      // חישוב הסידור נשמר בדפדפן, כדי שהעץ ייפתח מהר גם כשהוא גדול
+      L = null;
+      try { L = JSON.parse(localStorage.getItem(slot)); } catch (e) {}
+      if (!L || L.sig !== sig) { L = layout(duo); L.sig = sig; try { localStorage.setItem(slot, JSON.stringify(L)); } catch (e) {} }
+    }
+    var people = D.people.filter(function (p) { return L.at[p.id]; });
+    var flag = function (n, id, k) { return '<div class="half h' + n + '">המשפחה של ' + esc(P[id].first) + '<small>' + k + ' בני משפחה</small></div>'; };
+    main.innerHTML = (duo ? flag(1, duo.a, L.sides[0]) + flag(2, duo.b, L.sides[2]) : '') + '<p id="tip">' + (duo ? 'לחצו על אדם אחר כדי לעבור לשני החצאים שלו. באמצע: ' + esc(P[duo.a].first) + ', ' + esc(P[duo.b].first) + ' והצאצאים שלהם' + (L.out ? '. ' + L.out + ' קרובים של בני הזוג של הצאצאים לא מוצגים כאן' : '') : pairMode ? 'לחצו על אדם מתוך זוג, והעץ יתחלק לשני חצאים סביב הזוג' : 'לחצו על אדם כדי לראות פרטים ולהוסיף קרובים. הסימן i: יש ממצאים ממקורות') + '</p><div id="tools">' + act('in', '+', 'btn', 'aria-label="הגדלה"') + act('out', '−', 'btn', 'aria-label="הקטנה"') + act('fit', 'כל העץ') + '</div><div id="scroll" dir="ltr" tabindex="0" role="region" aria-label="עץ המשפחה"' + (shown ? '' : ' class="first"') + '><div id="size"><div id="canvas" style="width:' + L.w + 'px;height:' + L.h + 'px"><svg width="' + L.w + '" height="' + L.h + '">' + L.path + '</svg>' +
+      people.map(function (p) { var a = L.at[p.id], n = full(p); return '<button class="node' + (n.length > 17 ? ' long' : '') + ((duo ? p.id === duo.a || p.id === duo.b : p.id === focus) ? ' me' : '') + (D.findings.some(function (f) { return f.person === p.id; }) ? ' src' : '') + (pairMode && !duo && !couplesOf(p.id).length ? ' solo' : '') + '" style="left:' + a[0] + 'px;top:' + a[1] + 'px;' + tone(p.id) + '" data-go="' + esc(p.id) + '">' + face(p) + '<b>' + esc(n) + '</b>' + (p.birth || p.death ? '<span class="soft">' + esc(p.death ? (year(p.birth) || '?') + '–' + year(p.death) : p.birth) + '</span>' : '') + '</button>'; }).join('') + '</div></div></div>';
+    var s = document.getElementById('scroll');
+    if (!zoom) zoom = .9;
+    setZoom(zoom);
+    if (treePos) { s.scrollLeft = treePos[0]; s.scrollTop = treePos[1]; } else center();
+    drag(s); shown = true;
+  },
+  person: function () {
+    var p = P[focus]; if (!p) return VIEWS.all();
+    var id = p.id, kids = kidsOf(id), grand = uniq([].concat.apply([], kids.map(kidsOf)));
+    var ph = D.photos.filter(function (f) { return f.people.includes(id); }), mem = D.memories.filter(function (m) { return m.person === id; }), fin = D.findings.filter(function (m) { return m.person === id; });
+    var kin = function (t, list, add) { return list.length || add ? '<section class="kin"><h3>' + t + '</h3><div class="row">' + list.join('') + (add || '') + '</div></section>' : ''; };
+    var info = [p.maiden && 'שם קודם: ' + p.maiden, dates(p), p.place].filter(Boolean).join(' · ');
+    var hero = '<section class="person" style="' + tone(id) + '"><div class="in">' + face(p) + '<div class="txt"><h2>' + esc(full(p)) + '</h2>' + (info ? '<p>' + esc(info) + '</p>' : '') + (p.bio ? '<p class="bio">' + esc(p.bio) + '</p>' : '') +
+      '<div class="row">' + act('edit', 'עריכת הפרטים', 'btn main') + act('photo', 'הוספת תמונות') + act('memory', 'הוספת זיכרון') + act('finding', 'הוספת ממצא') + act('show', 'הצגה בעץ') + (couplesOf(id).length ? act('halves', 'שני חצאים') : '') + '</div></div></div></section>';
+    main.innerHTML = hero + '<div class="wrap">' +
+      (fin.length ? '<section><h3>ממצאים ומקורות</h3><ul class="list">' + fin.map(function (m) { return '<li><p class="bio">' + esc(m.text) + '</p><div class="row">' + (/^https?:\/\//i.test(m.url) ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer">' + esc(m.title || 'למקור') + '</a>' : m.title ? '<span>מקור: ' + esc(m.title) + '</span>' : '') + '<span class="soft">' + esc(m.by) + ', ' + when(m.at).split(' ')[0] + '</span>' + act('delfind', 'הסרה', 'btn', 'data-id="' + esc(m.id) + '"') + '</div></li>'; }).join('') + '</ul></section>' : '') +
+      kin('הורים', p.parents.map(function (x) { return chip(x); }), p.parents.length < 2 ? act('rel', '+ הוספת הורה', 'dashed', 'data-kind="parent"') : '') +
+      kin('בני זוג', couplesOf(id).map(function (c) { return chip(otherOf(c, id), c.status); }), act('rel', '+ הוספת בן או בת זוג', 'dashed', 'data-kind="spouse"')) +
+      kin('ילדים', kids.map(function (x) { return chip(x); }), act('rel', '+ הוספת ילד או ילדה', 'dashed', 'data-kind="child"')) +
+      kin('נכדים', grand.map(function (x) { return chip(x); })) +
+      kin('אחים ואחיות', sibsOf(id).map(function (x) { return chip(x); }), act('rel', '+ הוספת אח או אחות', 'dashed', 'data-kind="sibling"')) +
+      (ph.length ? '<section><h3 style="margin-bottom:12px">תמונות</h3><div class="shots">' + ph.map(shot).join('') + '</div></section>' : '') +
+      (mem.length ? '<section><h3>זיכרונות</h3><ul class="list">' + mem.map(function (m) { return '<li><p class="bio">' + esc(m.text) + '</p><div class="row"><span class="soft">' + esc(m.by) + ', ' + when(m.at) + '</span>' + act('delmem', 'הסרה', 'btn', 'data-id="' + esc(m.id) + '"') + '</div></li>'; }).join('') + '</ul></section>' : '') +
+      '</div>';
+  },
+  all: function () {
+    main.innerHTML = '<div class="wrap"><h2>כולם</h2><label for="q">חיפוש לפי שם, מקום או סיפור<input id="q" type="search" autocomplete="off"></label><p class="soft" id="count"></p><div class="people" id="people"></div></div>';
+    var q = document.getElementById('q'), show = function () {
+      var t = q.value.trim(), list = D.people.filter(function (p) { return !t || [p.first, p.last, p.maiden, p.place, p.bio].join(' ').includes(t); }).sort(function (a, b) { return full(a).localeCompare(full(b), 'he'); });
+      document.getElementById('count').textContent = list.length === 1 ? 'אדם אחד' : list.length + ' אנשים';
+      document.getElementById('people').innerHTML = list.map(function (p) { return chip(p.id); }).join(''); images();
+    };
+    q.addEventListener('input', show); show();
+  },
+  album: function () {
+    main.innerHTML = '<div class="wrap"><div class="row" style="justify-content:space-between"><h2>אלבום</h2>' + act('photo0', 'הוספת תמונות', 'btn main') + '</div>' + (D.photos.length ? '<div class="shots">' + D.photos.slice().reverse().map(shot).join('') + '</div>' : '<p>עוד אין תמונות. התמונה הראשונה יכולה להיות שלכם.</p>') + '</div>';
+  },
+  gaps: function () {
+    var miss = [
+      ['מי יודע איך קראו להם?', D.people.filter(function (p) { return /\?/.test(p.first); })],
+      ['מה שם המשפחה?', D.people.filter(function (p) { return !p.last && !/\?/.test(p.first); })],
+      ['מתי נולדו?', D.people.filter(function (p) { return !p.birth && !/\?/.test(p.first); })],
+      ['למי יש תמונה שלהם?', D.people.filter(function (p) { return !p.portrait && !/\?/.test(p.first); })]
+    ];
+    var noTag = D.photos.filter(function (f) { return !f.people.some(function (x) { return P[x]; }); });
+    main.innerHTML = '<div class="wrap"><h2>עוזרים לגלות</h2><p>אלה הפרטים שעוד חסרים בעץ. אם אתם יודעים, לחצו על השם והשלימו.</p>' +
+      (noTag.length ? '<section><h3 style="margin-bottom:12px">מי בתמונה?</h3><div class="shots">' + noTag.map(shot).join('') + '</div></section>' : '') +
+      miss.filter(function (m) { return m[1].length; }).map(function (m, i) { return '<details' + (i < 2 ? ' open' : '') + '><summary style="cursor:pointer;padding:10px 0"><h3 style="display:inline">' + m[0] + '</h3> <span class="soft">(' + m[1].length + ')</span></summary><div class="people">' + m[1].map(function (p) { return chip(p.id); }).join('') + '</div></details>'; }).join('') + '</div>';
+  },
+  log: function () {
+    main.innerHTML = '<div class="wrap"><h2>עדכונים</h2>' + (D.log.length ? '<ul class="list">' + D.log.map(function (l) { return '<li>' + esc(l.text) + '<br><span class="soft">' + esc(l.by) + ', ' + when(l.at) + '</span>' + (P[l.person] ? ' ' + act('go', 'לדף של ' + esc(P[l.person].first), 'btn', 'data-id="' + esc(l.person) + '" style="min-height:44px;margin-inline-start:8px"') : '') + '</li>'; }).join('') + '</ul>' : '<p>עוד אין עדכונים. כל שינוי שמישהו ישמור יופיע כאן.</p>') + '</div>';
+  }
+};
+function when(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('he-IL') + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); }
+
+function render() {
+  var tab = function (attr, on, t) { return '<button ' + attr + on + '><svg viewBox="0 0 24 24" aria-hidden="true">' + t[3] + '</svg><span class="l">' + t[1] + '</span><span class="s">' + t[2] + '</span></button>'; };
+  document.getElementById('nav').innerHTML = TABS.map(function (t, i) {
+    return tab('data-tab="' + t[0] + '"', t[0] === view && !(pairMode && view === 'tree') ? ' aria-current="page"' : '', t) + (i ? '' : tab('id="pair" data-act="pair"', ' aria-pressed="' + pairMode + '"', ['', 'שני חצאים', 'חצאים', '<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>']));
+  }).join('');
+  main.scrollTop = 0; VIEWS[view](); images();
+}
+var hist = window.google && google.script && google.script.history;
+function go(v, id, silent) {
+  var s = document.getElementById('scroll'); if (s) treePos = [s.scrollLeft, s.scrollTop];
+  view = v; if (id) focus = id;
+  if (hist && !silent) hist.push({ v: v, f: focus, d: duo, m: pairMode }, null, v === 'person' ? 'p-' + focus : v);
+  render();
+}
+if (hist) hist.setChangeHandler(function (e) {
+  if (dlg.open) dlg.close();
+  var st = e.state || {}, h = e.location && e.location.hash || '';
+  var v = st.v || (/^p-/.test(h) ? 'person' : VIEWS[h] ? h : 'tree');
+  var f = st.f || (/^p-/.test(h) ? h.slice(2) : '');
+  pairMode = !!st.m;
+  if (v === 'tree' && JSON.stringify(duo) !== JSON.stringify(st.d || null)) { duo = st.d || null; main.innerHTML = ''; treePos = null; }
+  go(v, P[f] ? f : '', true);
+});
+
+/** מציג את העץ בשני חצאים סביב אדם ובן או בת הזוג. לחיצה נוספת על אותו אדם עוברת לבן הזוג הבא, אם יש */
+function halve(id) {
+  var cs = couplesOf(id).sort(function (a, b) { return (a.status === 'לשעבר') - (b.status === 'לשעבר'); });
+  if (!cs.length) return toast('ל' + P[id].first + ' אין בן או בת זוג בעץ. בחרו אדם אחר.');
+  var now = duo && (duo.a === id || duo.b === id) ? cs.findIndex(function (c) { var o = otherOf(c, id); return o === duo.a || o === duo.b; }) : -1;
+  if (now >= 0 && cs.length === 1) return;
+  var mate = otherOf(cs[(now + 1) % cs.length], id);
+  main.innerHTML = ''; treePos = null; zoom = innerWidth < 640 ? .7 : .8;
+  duo = { a: id, b: mate };
+  toastEl.textContent = '';
+  go('tree', id);
+}
+
+/* ---------- תנועה בעץ ---------- */
+var pad = [0, 0];
+function setZoom(z, keep) {
+  var s = document.getElementById('scroll'), c = document.getElementById('canvas'), o = document.getElementById('size');
+  var old = zoom, mx = s.scrollLeft + s.clientWidth / 2, my = s.scrollTop + s.clientHeight / 2;
+  zoom = Math.min(2, Math.max(.12, z));
+  c.style.transform = 'scale(' + zoom + ')';
+  var was = pad; pad = [Math.max(0, (s.clientWidth - L.w * zoom) / 2), Math.max(0, (s.clientHeight - L.h * zoom) / 2)];
+  var end = pad[0];
+  if (duo && L.w * zoom > s.clientWidth) { pad[0] = Math.max(0, s.clientWidth / 2 - L.seam * zoom); end = Math.max(0, s.clientWidth / 2 - (L.w - L.seam) * zoom); }
+  o.style.width = Math.max(s.clientWidth, pad[0] + L.w * zoom + end) + 'px'; o.style.height = Math.max(s.clientHeight, L.h * zoom) + 'px'; o.style.overflow = 'hidden';
+  c.style.margin = pad[1] + 'px 0 0 ' + pad[0] + 'px';
+  var seam = pad[0] + L.seam * zoom;
+  o.style.background = duo ? 'linear-gradient(to right,var(--half2) ' + (seam - 1) + 'px,var(--soft) ' + (seam - 1) + 'px,var(--soft) ' + seam + 'px,var(--half1) ' + seam + 'px)' : '';
+  if (keep) { s.scrollLeft = (mx - was[0]) * zoom / old + pad[0] - s.clientWidth / 2; s.scrollTop = (my - was[1]) * zoom / old + pad[1] - s.clientHeight / 2; }
+}
+function center() {
+  var s = document.getElementById('scroll'), a = L.at[duo ? duo.a : focus]; if (!a) return;
+  s.scrollLeft = (duo ? L.seam : a[0] + W / 2) * zoom + pad[0] - s.clientWidth / 2; s.scrollTop = (a[1] + H / 2) * zoom + pad[1] - s.clientHeight / 2;
+}
+function drag(s) {
+  var d = null;
+  s.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.button === 0) d = { x: e.clientX, y: e.clientY, l: s.scrollLeft, t: s.scrollTop, m: false }; });
+  s.addEventListener('pointermove', function (e) {
+    if (!d) return;
+    if (!e.buttons) { d = null; s.classList.remove('drag'); return; }
+    var dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.m && Math.abs(dx) + Math.abs(dy) < 6) return;
+    d.m = true; s.classList.add('drag'); s.scrollLeft = d.l - dx; s.scrollTop = d.t - dy;
+  });
+  s.addEventListener('click', function (e) { if (d && d.m) { e.stopPropagation(); e.preventDefault(); } d = null; s.classList.remove('drag'); }, true);
+  s.addEventListener('wheel', function (e) { if (!e.ctrlKey) return; e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : .9), true); }, { passive: false });
+}
+
+/* ענפי זית משני צדי הכותרת */
+(function () {
+  var one = '<path d="M8 66C60 62 120 44 196 26"/>';
+  for (var i = 0; i < 11; i++) {
+    var t = .06 + i * .088, u = 1 - t;
+    var x = u * u * u * 8 + 3 * u * u * t * 60 + 3 * u * t * t * 120 + t * t * t * 196, y = u * u * u * 66 + 3 * u * u * t * 62 + 3 * u * t * t * 44 + t * t * t * 26;
+    var up = i % 2, len = 31 - Math.abs(i - 5) * 1.6, rot = (up ? -52 : 24) - t * 8;
+    one += '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + rot.toFixed(1) + ') scale(' + (len / 30).toFixed(2) + ')"><path d="M0 0C8-8 20-7 30 0C20 6 8 6 0 0zM3 0H22"/></g>';
+    if (i === 3 || i === 7) one += '<ellipse cx="' + (x + 9).toFixed(1) + '" cy="' + (y + 16).toFixed(1) + '" rx="4.500" ry="6"/><path d="M' + (x + 3).toFixed(1) + ' ' + (y - 1).toFixed(1) + 'q5 4 6 11"/>';
+  }
+  document.getElementById('art').innerHTML = '<g transform="matrix(-1 0 0 1 200 0)">' + one + '</g><g transform="translate(560 0)">' + one + '</g>';
+})();
+
+/* ---------- חלונות ---------- */
+function open(html, onsave) {
+  dlg.innerHTML = '<form>' + html + '<p class="err" role="alert"></p></form>';
+  var f = dlg.querySelector('form'), err = dlg.querySelector('.err');
+  f.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (f.dataset.busy) return;
+    var b = f.querySelector('[type=submit]'), t = b && b.textContent;
+    f.dataset.busy = '1'; err.textContent = ''; if (b) { b.disabled = true; b.textContent = 'שומר…'; }
+    try { await onsave(f); } catch (x) { err.textContent = x.message || 'השמירה נכשלה. נסו שוב.'; }
+    delete f.dataset.busy; if (b && b.isConnected) { b.disabled = false; b.textContent = t; }
+  });
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+}
+var foot = function (label, more) { return '<div class="row"><button type="submit" class="btn main">' + label + '</button>' + (more || '') + act('close', 'ביטול', 'btn', 'type="button"') + '</div>'; };
+var done = function (msg) { dlg.close(); render(); toast(msg); };
+var field = function (n, label, v, extra) { return '<label for="f-' + n + '">' + label + '<input id="f-' + n + '" name="' + n + '" value="' + esc(v) + '" autocomplete="off" ' + (extra || '') + '></label>'; };
+var opts = function (list, sel) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === sel ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
+var STATUS = [['', 'לא צוין'], ['נשואים', 'נשואים'], ['בני זוג', 'בני זוג'], ['לשעבר', 'לשעבר']];
+function personFields(p) {
+  return '<div class="two">' + field('first', 'שם פרטי', p.first, 'required maxlength="60"') + field('last', 'שם משפחה', p.last, 'maxlength="60"') + field('maiden', 'שם משפחה קודם', p.maiden, 'maxlength="60"') + field('birth', 'תאריך או שנת לידה', p.birth, 'placeholder="למשל 1948 או 12.3.1948" maxlength="40"') + field('death', 'תאריך או שנת פטירה', p.death, 'maxlength="40"') + field('place', 'מקומות', p.place, 'placeholder="איפה נולדו, איפה גרים" maxlength="120"') + '</div><label for="f-bio">כמה מילים<textarea id="f-bio" name="bio" maxlength="5000">' + esc(p.bio) + '</textarea></label>';
+}
+var F = ['first', 'last', 'maiden', 'birth', 'death', 'place', 'bio'];
+var EMPTY = { first: '', last: '', maiden: '', birth: '', death: '', place: '', bio: '' };
+
+/** לפני השמירה הראשונה שואלים מי מעדכן. */
+function known(next) {
+  if (who) return next();
+  open('<h2>מי מעדכן?</h2><p>השם שלכם יופיע ליד העדכונים, כדי שכולם ידעו את מי לשאול.</p>' + field('who', 'השם שלי', '', 'required maxlength="60"') + foot('המשך'), async function (f) {
+    var v = f.elements.who.value.trim(); if (!v) throw new Error('כתבו את השם שלכם.');
+    who = v; try { localStorage.setItem('family-who', who); } catch (e) {}
+    next();
+  });
+}
+function sure(title, text, label, run) {
+  open('<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p>' + foot(label), run);
+}
+var label = function (p) { var h = hint(p); return full(p) + (h ? ' (' + h + ')' : ''); };
+var sorted = function (skip) { return D.people.filter(function (p) { return p.id !== skip; }).sort(function (a, b) { return full(a).localeCompare(full(b), 'he'); }); };
+
+var ACTS = {
+  close: function () { dlg.close(); },
+  'in': function () { setZoom(zoom * 1.25, true); },
+  out: function () { setZoom(zoom / 1.25, true); },
+  fit: function () { var s = document.getElementById('scroll'); setZoom(Math.min(s.clientWidth / L.w, s.clientHeight / L.h, 1)); },
+  show: function () { duo = null; pairMode = false; treePos = null; view = 'x'; main.innerHTML = ''; treePos = null; zoom = Math.max(zoom, .7); go('tree'); },
+  go: function (b) { pairMode = false; duo = null; go('person', b.dataset.id); },
+  pair: function () {
+    pairMode = !pairMode; duo = null; main.innerHTML = ''; treePos = null;
+    go('tree');
+    if (pairMode) toast('בחרו אדם מתוך זוג');
+  },
+  halves: function () { pairMode = true; halve(focus); },
+  share: function () {
+    var link = D.link;
+    open('<h2>שיתוף האתר</h2><p>כל מי שיש לו הקישור יכול לראות את העץ, לעדכן ולהוסיף תמונות. שלחו אותו רק למשפחה.</p>' + (link ? '<label for="f-link">הקישור<input id="f-link" readonly dir="ltr" value="' + esc(link) + '"></label>' + foot('העתקת הקישור') : '<p>הקישור יופיע כאן אחרי ההתקנה.</p>' + foot('הבנתי')) + '<p class="soft">העדכונים נרשמים בשם: ' + esc(who || 'עוד לא נבחר') + '. ' + '</p>' + act('rename', 'החלפת השם שלי', 'btn', 'type="button"'), async function (f) {
+      if (!link) return dlg.close();
+      var i = f.elements['f-link']; i.select();
+      var ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch (e) { ok = document.execCommand('copy'); }
+      if (!ok) throw new Error('סמנו את הקישור והעתיקו אותו ידנית.');
+      dlg.close(); toast('הקישור הועתק');
+    });
+  },
+  rename: function () { who = ''; known(function () { dlg.close(); toast('מעכשיו העדכונים יירשמו בשם ' + who); }); },
+  edit: function () {
+    known(function () {
+      var p = P[focus], cs = couplesOf(p.id);
+      open('<h2>עריכת הפרטים</h2>' + personFields(p) +
+        cs.map(function (c, i) { return '<label for="f-st' + i + '">הקשר עם ' + esc(full(P[otherOf(c, p.id)])) + '<select id="f-st' + i + '" name="st' + i + '">' + opts(STATUS, c.status) + '</select></label>'; }).join('') +
+        foot('שמירה') + '<details><summary style="cursor:pointer;padding:8px 0">תיקון קשרים והסרה</summary><div class="row">' +
+        p.parents.map(function (x) { return act('unparent', 'ניתוק מההורה ' + esc(P[x].first), 'btn', 'type="button" data-id="' + esc(x) + '"'); }).join('') +
+        cs.map(function (c) { return act('uncouple', 'ניתוק הקשר עם ' + esc(P[otherOf(c, p.id)].first), 'btn', 'type="button" data-id="' + esc(c.id) + '"'); }).join('') +
+        act('delperson', 'הסרה מהעץ', 'btn', 'type="button"') + '</div></details>', async function (f) {
+        var patch = {}, n = 0;
+        F.forEach(function (k) { var v = f.elements[k].value.trim(); if (v !== p[k]) { patch[k] = v; n++; } });
+        if (n) await save('savePerson', { id: p.id, fields: patch });
+        for (var i = 0; i < cs.length; i++) { var s = f.elements['st' + i].value; if (s !== cs[i].status) await save('setStatus', { id: cs[i].id, status: s }); }
+        done('הפרטים נשמרו');
+      });
+    });
+  },
+  unparent: function (b) { var p = P[focus], q = P[b.dataset.id]; sure('לנתק את הקשר?', full(p) + ' לא יופיע/תופיע יותר בעץ מתחת ל' + full(q) + '. אף אחד לא יימחק.', 'ניתוק', async function () { await save('unlink', { kind: 'parent', id: p.id, other: q.id }); done('הקשר נותק'); }); },
+  uncouple: function (b) { var c = byId(D.couples, b.dataset.id); sure('לנתק את הקשר?', full(P[c.a]) + ' ו' + full(P[c.b]) + ' לא יופיעו יותר כזוג. אף אחד לא יימחק.', 'ניתוק', async function () { await save('unlink', { kind: 'couple', id: c.id }); done('הקשר נותק'); }); },
+  delperson: function () { var p = P[focus]; sure('להסיר את ' + full(p) + ' מהעץ?', 'השורה נשארת בגיליון עם סימון ״נמחק״, ובעל הגיליון יכול להחזיר אותה.', 'הסרה', async function () { await save('deletePerson', { id: p.id }); dlg.close(); go('all'); toast('הוסר מהעץ'); }); },
+  rel: function (b) {
+    var kind = b.dataset.kind;
+    known(function () {
+      var p = P[focus], t = { parent: 'הורה של ', child: 'ילד או ילדה של ', spouse: 'בן או בת זוג של ', sibling: 'אח או אחות של ' }[kind] + full(p), cs = couplesOf(p.id);
+      var now = cs.filter(function (c) { return c.status !== 'לשעבר'; })[0];
+      open('<h2>' + esc(t) + '</h2><label for="f-ex">מי?<select id="f-ex" name="ex">' + opts([['', 'אדם חדש בעץ']].concat(sorted(p.id).map(function (x) { return [x.id, label(x)]; })), '') + '</select></label><div id="fresh">' + personFields(EMPTY) + '</div>' +
+        (kind === 'child' && cs.length ? '<label for="f-other">ההורה השני<select id="f-other" name="other">' + opts(cs.map(function (c) { var o = P[otherOf(c, p.id)]; return [o.id, full(o)]; }).concat([['', 'לא ידוע או אדם אחר']]), now ? otherOf(now, p.id) : '') + '</select></label>' : '') +
+        (kind === 'spouse' ? '<label for="f-status">הקשר<select id="f-status" name="status">' + opts(STATUS, 'נשואים') + '</select></label>' : '') + foot('הוספה לעץ'), async function (f) {
+        var d = { to: p.id, kind: kind, existing: f.elements.ex.value };
+        if (!d.existing) { d.fields = {}; F.forEach(function (k) { d.fields[k] = f.elements[k].value.trim(); }); }
+        if (f.elements.other) d.other = f.elements.other.value;
+        if (f.elements.status) d.status = f.elements.status.value;
+        await save('addRelative', d);
+        treePos = null; done('נוסף לעץ');
+      });
+      document.getElementById('f-ex').addEventListener('change', function (e) {
+        document.getElementById('fresh').hidden = !!e.target.value;
+        document.getElementById('f-first').required = !e.target.value;
+      });
+    });
+  },
+  memory: function () {
+    known(function () {
+      var p = P[focus];
+      open('<h2>זיכרון על ' + esc(full(p)) + '</h2><label for="f-text">סיפור, משפט שהיו אומרים, מתכון, כל מה שכדאי לזכור<textarea id="f-text" name="text" required maxlength="5000" style="min-height:180px"></textarea></label>' + foot('שמירה'), async function (f) {
+        await save('addMemory', { person: p.id, text: f.elements.text.value }); done('הזיכרון נשמר');
+      });
+    });
+  },
+  delmem: function (b) { known(function () { sure('להסיר את הזיכרון?', 'הזיכרון לא יופיע יותר באתר. הוא נשאר בגיליון עם סימון ״נמחק״.', 'הסרה', async function () { await save('deleteMemory', { id: b.dataset.id }); done('הזיכרון הוסר'); }); }); },
+  finding: function () {
+    known(function () {
+      var p = P[focus];
+      open('<h2>ממצא על ' + esc(full(p)) + '</h2><label for="f-text">מה מצאתם?<textarea id="f-text" name="text" required maxlength="3000" placeholder="למשל: שם האב והתאריך שכתובים על המצבה"></textarea></label>' + field('title', 'מאיפה זה?', '', 'placeholder="אתר, ספר, מצבה, תעודה או אדם שסיפר" maxlength="200"') + field('url', 'קישור, אם יש', '', 'type="url" dir="ltr" placeholder="https://" maxlength="1000"') + foot('שמירה'), async function (f) {
+        await save('addFinding', { person: p.id, text: f.elements.text.value, title: f.elements.title.value, url: f.elements.url.value }); done('הממצא נשמר');
+      });
+    });
+  },
+  delfind: function (b) { known(function () { sure('להסיר את הממצא?', 'הממצא לא יופיע יותר באתר. הוא נשאר בגיליון עם סימון ״נמחק״.', 'הסרה', async function () { await save('deleteFinding', { id: b.dataset.id }); done('הממצא הוסר'); }); }); },
+  photo: function () { upload([focus]); },
+  photo0: function () { upload([]); }
+};
+function picker(sel) {
+  return '<fieldset style="border:0;padding:0;margin:0;margin-top:14px"><legend style="font-weight:500">מי בתמונה?</legend><div class="pick">' + sorted().sort(function (a, b) { return sel.includes(b.id) - sel.includes(a.id); }).map(function (p, i) { return '<label for="k' + i + '"><input id="k' + i + '" type="checkbox" name="who" value="' + esc(p.id) + '"' + (sel.includes(p.id) ? ' checked' : '') + '>' + esc(full(p)) + '</label>'; }).join('') + '</div></fieldset>';
+}
+var picked = function (f) { return [].slice.call(f.querySelectorAll('[name=who]:checked')).map(function (x) { return x.value; }); };
+function upload(sel) {
+  known(function () {
+    open('<h2>הוספת תמונות</h2><label for="f-files">בחרו תמונה אחת או יותר<input id="f-files" name="files" type="file" accept="image/*" multiple required></label>' + picker(sel) + field('caption', 'כיתוב', '', 'placeholder="איפה זה, מה קורה" maxlength="300"') + field('year', 'שנה', '', 'placeholder="למשל 1975 בערך" maxlength="40"') + foot('העלאה'), async function (f) {
+      var files = [].slice.call(f.elements.files.files), b = f.querySelector('[type=submit]'), n = files.length;
+      for (var i = 0; i < n; i++) {
+        b.textContent = n > 1 ? 'מעלה ' + (i + 1) + ' מתוך ' + n + '…' : 'מעלה…';
+        try {
+          var im = await read(files[i]);
+          await save('addPhoto', { full: shrink(im, 1600, .85), thumb: shrink(im, 360, .78), caption: f.elements.caption.value, year: f.elements.year.value, people: picked(f) });
+        } catch (x) {
+          // מה שכבר עלה לא יעלה שוב בניסיון הבא
+          var rest = new DataTransfer(); files.slice(i).forEach(function (y) { rest.items.add(y); }); f.elements.files.files = rest.files;
+          throw new Error((i ? i + ' תמונות כבר עלו. ' : '') + '״' + files[i].name + '״ לא עלתה: ' + x.message);
+        }
+      }
+      done(n > 1 ? n + ' תמונות נוספו' : 'התמונה נוספה');
+    });
+  });
+}
+function read(file) {
+  return new Promise(function (ok, no) {
+    var u = URL.createObjectURL(file), im = new Image();
+    im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('הדפדפן לא מצליח לפתוח את הקובץ. נסו לשמור אותו כ-JPG.')); };
+    im.src = u;
+  });
+}
+function shrink(im, max, q) {
+  var k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+  var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q).split(',')[1];
+}
+async function photo(id) {
+  var ph = byId(D.photos, id), tags = ph.people.filter(function (x) { return P[x]; });
+  open('<img id="big" alt="' + esc(ph.caption) + '"' + (thumbs[id] ? ' src="data:image/jpeg;base64,' + thumbs[id] + '"' : '') + '><h2 style="font-size:24px">' + esc(ph.caption || 'תמונה') + (ph.year ? ' (' + esc(ph.year) + ')' : '') + '</h2><p>' + (tags.length ? tags.map(function (x) { return esc(full(P[x])); }).join(', ') : 'עוד לא סומן מי בתמונה.') + '</p><p class="soft">העלה/תה: ' + esc(ph.by) + ', ' + when(ph.at) + '</p><div class="row"><button type="submit" class="btn main">סגירה</button><button type="button" class="btn" id="b-edit">עריכה וסימון אנשים</button>' + tags.slice(0, 8).map(function (x) { return P[x].portrait === id ? '' : '<button type="button" class="btn" data-por="' + esc(x) + '">תמונה ראשית של ' + esc(P[x].first) + '</button>'; }).join('') + '<button type="button" class="btn" id="b-del">הסרה</button></div>', async function () { dlg.close(); });
+  document.getElementById('b-edit').onclick = function () { known(function () {
+    open('<h2>פרטי התמונה</h2>' + picker(tags) + field('caption', 'כיתוב', ph.caption, 'maxlength="300"') + field('year', 'שנה', ph.year, 'maxlength="40"') + foot('שמירה'), async function (f) { await save('editPhoto', { id: id, caption: f.elements.caption.value, year: f.elements.year.value, people: picked(f) }); done('התמונה עודכנה'); });
+  }); };
+  document.getElementById('b-del').onclick = function () { known(function () { sure('להסיר את התמונה מהאתר?', 'הקובץ עצמו נשאר בתיקיית התמונות ב-Google Drive.', 'הסרה', async function () { await save('deletePhoto', { id: id }); done('התמונה הוסרה'); }); }); };
+  dlg.querySelectorAll('[data-por]').forEach(function (b) { b.onclick = function () { known(async function () { try { b.disabled = true; await save('setPortrait', { id: id, person: b.dataset.por }); done('התמונה הראשית הוחלפה'); } catch (e) { toast(e.message); b.disabled = false; } }); }; });
+  try { var got = await call('images', { ids: [id], full: true }), im = document.getElementById('big'); if (got[id] && im) im.src = 'data:image/jpeg;base64,' + got[id]; } catch (e) {}
+}
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var d = b.dataset;
+  if (d.tab) {
+    // הכפתור נשאר לחוץ רק ברשימת האנשים, כי גם שם בוחרים אדם
+    if (d.tab !== 'all' && pairMode) { pairMode = false; if (duo) { duo = null; main.innerHTML = ''; treePos = null; } }
+    go(d.tab);
+  }
+  else if (d.go) { if (pairMode && view !== 'person') halve(d.go); else go('person', d.go); }
+  else if (d.photo) photo(d.photo);
+  else if (d.act) ACTS[d.act](b);
+});
+/* מי שחוזר לאתר אחרי הפסקה רואה את העדכונים של האחרים */
+document.addEventListener('visibilitychange', async function () {
+  if (document.hidden || dlg.open || !loadedAt || Date.now() - loadedAt < 60000) return;
+  try { var d = await call('load'); if (dlg.open || (document.activeElement && document.activeElement.id === 'q')) return; take(d); var s = document.getElementById('scroll'); if (s) treePos = [s.scrollLeft, s.scrollTop]; render(); } catch (e) {}
+});
+
+async function start() {
+  try { take(await call('load')); render(); }
+  catch (e) { main.innerHTML = '<div class="wrap"><h2>העץ לא נטען</h2><p>' + esc(e.message) + '</p>' + act('retry', 'ניסיון נוסף', 'btn main') + '</div>'; }
+}
+ACTS.retry = function () { main.innerHTML = '<div class="wrap"><p>טוען את העץ…</p></div>'; start(); };
+start();
+}
+</script>
+</body>
+</html>
