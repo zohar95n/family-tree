@@ -307,20 +307,33 @@ function layout(duo) {
     order.forEach(function (x) { of[x] = c; });
     cl.push(c);
   });
-  // קבוצה של אחים ובני זוג יורדת עד מעל הילדים שלה, וההורים יורדים אחריה
-  for (var r = 0; r < 12; r++) {
-    var done = {};
-    ids.forEach(function (i) {
-      if (done[i]) return;
-      var grp = [], todo = [i];
-      while (todo.length) { var x = todo.pop(); if (done[x]) continue; done[x] = 1; grp.push(x); todo = todo.concat(adj[x], level ? sibs[x] : []); }
-      var k = [].concat.apply([], grp.map(function (q) { return kids[q]; }));
-      if (!k.length) return;
-      var g = Math.min.apply(null, k.map(function (q) { return gen[q]; })) - 1;
-      if (g > gen[i]) grp.forEach(function (q) { gen[q] = g; });
-    });
-    settle();
+  // קבוצה של אחים ובני זוג יורדת עד מעל הילדים שלה, וההורים יורדים אחריה.
+  // pick קובע לפי איזה ילד: הגבוה ביותר, או הנמוך ביותר, ואז שאר הילדים יורדים איתו
+  var pull = function (pick) {
+    for (var r = 0; r < 12; r++) {
+      var seen2 = {};
+      ids.forEach(function (i) {
+        if (seen2[i]) return;
+        var grp = [], todo = [i];
+        while (todo.length) { var x = todo.pop(); if (seen2[x]) continue; seen2[x] = 1; grp.push(x); todo = todo.concat(adj[x], level ? sibs[x] : []); }
+        var k = [].concat.apply([], grp.map(function (q) { return kids[q]; }));
+        if (!k.length) return;
+        var g = pick.apply(null, k.map(function (q) { return gen[q]; })) - 1;
+        if (g > gen[i]) grp.forEach(function (q) { gen[q] = g; });
+      });
+      settle();
+    }
+  };
+  var gapsOf = function () { return ids.reduce(function (n, i) { return par(i).reduce(function (m, q) { return m + Math.abs(gen[i] - gen[q] - 1); }, n); }, 0); };
+  pull(Math.min);
+  var long0 = gapsOf();
+  if (long0) {
+    var keepGen = Object.assign({}, gen);
+    pull(Math.max);
+    if (gapsOf() >= long0) gen = keepGen;
   }
+  var low = Math.min.apply(null, ids.map(function (i) { return gen[i]; }));
+  ids.forEach(function (i) { gen[i] -= low; });
   // משפחות: זוג הורים וילדיהם
   var un = {};
   ids.forEach(function (i) {
@@ -398,7 +411,7 @@ function layout(duo) {
   };
   // כמה נקודות פתיחה שונות, תמיד אותן אחת, ובוחרים את הסידור הנקי ביותר
   var seed = 7, rnd = function () { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
-  var bestAll = Infinity, keep = null, tries = ids.length < 90 ? 60 : ids.length < 140 ? 40 : ids.length < 200 ? 8 : 1;
+  var bestAll = Infinity, keep = null, tries = ids.length < 90 ? 60 : ids.length < 140 ? 20 : ids.length < 200 ? 8 : 1;
   for (var t0 = 0; t0 < tries; t0++) {
     if (t0) rows.forEach(function (row) { for (var i = row.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), c = row[i]; row[i] = row[j]; row[j] = c; } row.sort(function (a, b) { return a.side - b.side; }); index(row); });
     tidy();
@@ -496,7 +509,7 @@ var L = null, shown = false, duo = null, pairMode = false;
 var VIEWS = {
   tree: function () {
     if (duo && !(P[duo.a] && P[duo.b])) duo = null;
-    var slot = 'family-layout-4' + (duo ? 'h' : '');
+    var slot = 'family-layout-5' + (duo ? 'h' : '');
     var sig = JSON.stringify([duo, D.people.map(function (p) { return [p.id, p.parents]; }), D.couples.map(function (c) { return [c.a, c.b, c.status]; })]);
     if (!L || L.sig !== sig) {
       // חישוב הסידור נשמר בדפדפן, כדי שהעץ ייפתח מהר גם כשהוא גדול
