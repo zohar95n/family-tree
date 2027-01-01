@@ -201,7 +201,7 @@ var couplesOf = function (id) { return D.couples.filter(function (c) { return c.
 var otherOf = function (c, id) { return c.a === id ? c.b : c.a; };
 function hint(p) {
   var b = [];
-  if (p.birth || p.death) b.push(dates(p));
+  if (era(p)) b.push(dates(p));
   if (!p.last) {
     var q = p.parents.some(function (x) { return /\?/.test(P[x].first); }), kin = q && sibsOf(p.id).map(function (x) { return P[x]; }).find(function (x) { return x.last; });
     if (kin) b.push('מהאחים של ' + full(kin));
@@ -214,6 +214,8 @@ function dates(p) { return p.death ? (p.birth ? p.birth + ' עד ' : 'פטירה
 
 /** בעץ מספיקה השנה */
 var year = function (d) { var m = /\d{4}/.exec(d); return m ? m[0] : d; };
+/** תאריכים בעץ וברשימות רק למי שנפטר. לחיים הם מופיעים רק בכרטיס האישי */
+function era(p) { return passed(p) && (p.birth || p.death) ? (year(p.birth) || '?') + '–' + (year(p.death) || '?') : ''; }
 
 /* ---------- רכיבים ---------- */
 function face(p) { return '<span class="face"' + (p.portrait ? ' data-img="' + esc(p.portrait) + '"' : '') + '>' + esc(/\?/.test(p.first) ? '?' : p.first.charAt(0)) + '</span>'; }
@@ -495,7 +497,7 @@ function layout(duo) {
     if (c.status === 'נשואים' || c.status === 'בני זוג') rings += '<path class="rings" style="--c:' + col + '" d="M' + (m - 9.5) + ' ' + ty + 'a6 6 0 1 1 12 0a6 6 0 1 1-12 0zM' + (m - 2.5) + ' ' + ty + 'a6 6 0 1 1 12 0a6 6 0 1 1-12 0z"/>';
   });
   un.forEach(function (u) {
-    var sx = flip(ux(u)), g0 = gen[u.p[0]], from = top[g0] + (u.p.length > 1 ? MID : H - (P[u.p[0]].birth || P[u.p[0]].death ? 0 : full(P[u.p[0]]).length > 13 ? 8 : 26)), bus = top[u.g] - 20 - u.lane * 13;
+    var sx = flip(ux(u)), g0 = gen[u.p[0]], from = top[g0] + (u.p.length > 1 ? MID : H - (era(P[u.p[0]]) ? 0 : full(P[u.p[0]]).length > 13 ? 8 : 26)), bus = top[u.g] - 20 - u.lane * 13;
     path += '<path style="--c:' + color(u.k[0]) + '" d="' + u.k.map(function (k) {
       var x = flip(cx(k)), d = x - sx, q = Math.min(R, Math.abs(d) / 2) * (d < 0 ? -1 : 1), a = Math.abs(q), to = top[gen[k]] + 4;
       return 'M' + sx + ' ' + from + 'V' + (bus - a) + 'Q' + sx + ' ' + bus + ' ' + (sx + q) + ' ' + bus + 'H' + (x - q) + 'Q' + x + ' ' + bus + ' ' + x + ' ' + (bus + a) + 'V' + to;
@@ -523,7 +525,7 @@ var VIEWS = {
     var people = D.people.filter(function (p) { return L.at[p.id]; });
     var flag = function (n, id, k) { return '<div class="half h' + n + '">המשפחה של ' + esc(P[id].first) + '<small>' + k + ' בני משפחה</small></div>'; };
     main.innerHTML = (duo ? flag(1, duo.a, L.sides[0]) + flag(2, duo.b, L.sides[2]) : '') + '<p id="tip">' + (duo ? 'לחצו על אדם אחר כדי לעבור לשני החצאים שלו. באמצע: ' + esc(P[duo.a].first) + ', ' + esc(P[duo.b].first) + ' והצאצאים שלהם' + (L.out ? '. ' + L.out + ' קרובים של בני הזוג של הצאצאים לא מוצגים כאן' : '') : pairMode ? 'לחצו על אדם מתוך זוג, והעץ יתחלק לשני חצאים סביב הזוג' : 'לחצו על אדם כדי לראות פרטים ולהוסיף קרובים. הסימן i: יש ממצאים ממקורות') + '</p><div id="tools">' + act('in', '+', 'btn', 'aria-label="הגדלה"') + act('out', '−', 'btn', 'aria-label="הקטנה"') + act('fit', 'כל העץ') + '</div><div id="scroll" dir="ltr" tabindex="0" role="region" aria-label="עץ המשפחה"' + (shown ? '' : ' class="first"') + '><div id="size"><div id="canvas" style="width:' + L.w + 'px;height:' + L.h + 'px"><svg width="' + L.w + '" height="' + L.h + '">' + L.path + '</svg>' +
-      people.map(function (p) { var a = L.at[p.id], n = full(p); return '<button class="node' + (n.length > 17 ? ' long' : '') + ((duo ? p.id === duo.a || p.id === duo.b : p.id === focus) ? ' me' : '') + (D.findings.some(function (f) { return f.person === p.id; }) ? ' src' : '') + (pairMode && !duo && !couplesOf(p.id).length ? ' solo' : '') + '" style="left:' + a[0] + 'px;top:' + a[1] + 'px;' + tone(p.id) + '" data-go="' + esc(p.id) + '">' + face(p) + '<b>' + esc(n) + '</b>' + (p.birth || p.death ? '<span class="soft">' + esc(p.death ? (year(p.birth) || '?') + '–' + year(p.death) : p.birth) + '</span>' : '') + '</button>'; }).join('') + '</div></div></div>';
+      people.map(function (p) { var a = L.at[p.id], n = full(p); return '<button class="node' + (n.length > 17 ? ' long' : '') + ((duo ? p.id === duo.a || p.id === duo.b : p.id === focus) ? ' me' : '') + (D.findings.some(function (f) { return f.person === p.id; }) ? ' src' : '') + (pairMode && !duo && !couplesOf(p.id).length ? ' solo' : '') + '" style="left:' + a[0] + 'px;top:' + a[1] + 'px;' + tone(p.id) + '" data-go="' + esc(p.id) + '">' + face(p) + '<b>' + esc(n) + '</b>' + (era(p) ? '<span class="soft">' + esc(era(p)) + '</span>' : '') + '</button>'; }).join('') + '</div></div></div>';
     var s = document.getElementById('scroll');
     if (!zoom) zoom = .9;
     setZoom(zoom);
