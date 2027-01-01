@@ -727,7 +727,7 @@ function plan(line, coming) {
   var t = line.replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/^\s*[-•*]\s*/, '').trim();
   var m = /^([^(+:|]+?)\s*(?:\(([^)]+)\))?\s*(?:\+\s*([^:|\[]+?)\s*(?:\[([^\]]+)\])?)?\s*(?::\s*([^|]+?))?\s*(?:\|\s*(.+))?$/.exec(t);
   if (!m || !(m[3] || m[5] || m[6])) throw new Error('לא הצלחנו להבין את השורה: ' + t);
-  var id = seek(m[1].trim(), m[2] && m[2].trim(), coming), o = { id: id, name: m[1].trim(), kids: [], sibs: [], finds: [], had: [], patch: {} };
+  var id = seek(m[1].trim(), m[2] && m[2].trim(), coming), o = { id: id, name: m[1].trim(), kids: [], sibs: [], finds: [], had: [], kept: [], patch: {} };
   if (m[4] && !STATUS.some(function (x) { return x[0] === m[4].trim(); })) throw new Error('מצב לא מוכר: ' + m[4]);
   if (m[3]) {
     o.mate = person1(m[3]); o.status = m[4] ? m[4].trim() : 'נשואים';
@@ -746,7 +746,7 @@ function plan(line, coming) {
   names(m[5] || '', id ? kidsOf(id) : [], o.kids);
   (m[6] || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) {
     var old = id ? P[id] : EMPTY;
-    if (LATE.test(x)) { if (!/ז(״|"|''|׳׳)ל/.test(old.bio)) o.patch.bio = old.bio ? 'ז״ל. ' + old.bio : 'ז״ל'; return; }
+    if (LATE.test(x)) { var b = o.patch.bio || old.bio; if (!/ז(״|"|''|׳׳)ל/.test(b)) o.patch.bio = b ? 'ז״ל. ' + b : 'ז״ל'; return; }
     if (/^ממצא/.test(x)) {
       var f = x.replace(/^ממצא[\s:]*/, '').split(' @ ').map(function (y) { return y.trim(); });
       if (!f[0] || (f[2] && !/^https?:\/\/\S+$/i.test(f[2]))) throw new Error('הממצא של ' + o.name + ' לא שלם.');
@@ -758,8 +758,12 @@ function plan(line, coming) {
     if (!key) throw new Error('פרט לא מוכר: ' + x);
     var v = x.slice(key.length).replace(/^[\s:]+/, ''), was = old[FIELD[key]];
     // פרט שסומן בסימן שאלה או ב״לבדיקה״ אפשר לאשר או לתקן
-    if (was && was !== v && !/\?|^לבדיקה/.test(was)) throw new Error('ל' + o.name + ' כבר רשום ' + key + ': ' + was);
-    if (was !== v) o.patch[FIELD[key]] = v;
+    // סיפור מצטרף לסיפור הקיים. כל פרט אחר שכבר רשום נשאר, ולא עוצר את הרשימה
+    if (FIELD[key] === 'bio') {
+      was = o.patch.bio || was;
+      if (!was || /^לבדיקה/.test(was)) o.patch.bio = v; else if (!was.includes(v)) o.patch.bio = was.replace(/([^.!?])$/, '$1.') + ' ' + v;
+    } else if (was && was !== v && !/\?|^לבדיקה/.test(was)) o.kept.push(key + ' (' + was + ')');
+    else if (was !== v) o.patch[FIELD[key]] = v;
   });
   return o;
 }
@@ -808,7 +812,7 @@ function bulk() {
   var show = function () {
     out.innerHTML = plans(text()).map(function (o) {
       if (o.error) return '<li class="err">' + esc(o.error.message) + '</li>';
-      return '<li><b>' + esc(o.id ? full(P[o.id]) : o.name) + '</b><br>' + esc(planText(o) || 'אין מה להוסיף') + (o.had.length ? '<br><span class="soft">כבר בעץ: ' + esc(o.had.join(', ')) + '</span>' : '') + '</li>';
+      return '<li><b>' + esc(o.id ? full(P[o.id]) : o.name) + '</b><br>' + esc(planText(o) || 'אין מה להוסיף') + (o.had.length ? '<br><span class="soft">כבר בעץ: ' + esc(o.had.join(', ')) + '</span>' : '') + (o.kept.length ? '<br><span class="soft">כבר רשום אחרת, ולא ישתנה: ' + esc(o.kept.join(', ')) + '</span>' : '') + '</li>';
     }).join('');
   };
   box.addEventListener('input', show);
