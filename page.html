@@ -537,7 +537,7 @@ var VIEWS = {
     var kin = function (t, list, add) { return list.length || add ? '<section class="kin"><h3>' + t + '</h3><div class="row">' + list.join('') + (add || '') + '</div></section>' : ''; };
     var info = [p.maiden && 'שם קודם: ' + p.maiden, dates(p), p.place].filter(Boolean).join(' · ');
     var hero = '<section class="person" style="' + tone(id) + '"><div class="in">' + face(p) + '<div class="txt"><h2>' + esc(full(p)) + '</h2>' + (info ? '<p>' + esc(info) + '</p>' : '') + (p.bio ? '<p class="bio">' + esc(p.bio) + '</p>' : '') +
-      '<div class="row">' + act('edit', 'עריכת הפרטים', 'btn main') + act('photo', 'הוספת תמונות') + act('memory', 'הוספת זיכרון') + act('finding', 'הוספת ממצא') + act('show', 'הצגה בעץ') + (couplesOf(id).length ? act('halves', 'שני חצאים') : '') + '</div></div></div></section>';
+      '<div class="row">' + act('edit', 'עריכת הפרטים', 'btn main') + act('photo', 'הוספת תמונות') + act('memory', 'הוספת זיכרון') + act('finding', 'הוספת ממצא') + (passed(p) && !/\?/.test(p.first) ? '<a class="btn" href="' + esc(seekUrl(p)) + '" target="_blank" rel="noopener noreferrer">חיפוש ברשת</a>' : '') + act('show', 'הצגה בעץ') + (couplesOf(id).length ? act('halves', 'שני חצאים') : '') + '</div></div></div></section>';
     main.innerHTML = hero + '<div class="wrap">' +
       (fin.length ? '<section><h3>ממצאים ומקורות</h3><ul class="list">' + fin.map(function (m) { return '<li><p class="bio">' + esc(m.text) + '</p><div class="row">' + (/^https?:\/\//i.test(m.url) ? '<a href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer">' + esc(m.title || 'למקור') + '</a>' : m.title ? '<span>מקור: ' + esc(m.title) + '</span>' : '') + '<span class="soft">' + esc(m.by) + ', ' + when(m.at).split(' ')[0] + '</span>' + act('delfind', 'הסרה', 'btn', 'data-id="' + esc(m.id) + '"') + '</div></li>'; }).join('') + '</ul></section>' : '') +
       kin('הורים', p.parents.map(function (x) { return chip(x); }), p.parents.length < 2 ? act('rel', '+ הוספת הורה', 'dashed', 'data-kind="parent"') : '') +
@@ -574,9 +574,42 @@ var VIEWS = {
       miss.filter(function (m) { return m[1].length; }).map(function (m, i) { return '<details' + (i < 2 ? ' open' : '') + '><summary style="cursor:pointer;padding:10px 0"><h3 style="display:inline">' + m[0] + '</h3> <span class="soft">(' + m[1].length + ')</span></summary><div class="people">' + m[1].map(function (p) { return chip(p.id); }).join('') + '</div></details>'; }).join('') + '</div>';
   },
   log: function () {
-    main.innerHTML = '<div class="wrap"><h2>עדכונים</h2>' + (D.log.length ? '<ul class="list">' + D.log.map(function (l) { return '<li>' + esc(l.text) + '<br><span class="soft">' + esc(l.by) + ', ' + when(l.at) + '</span>' + (P[l.person] ? ' ' + act('go', 'לדף של ' + esc(P[l.person].first), 'btn', 'data-id="' + esc(l.person) + '" style="min-height:44px;margin-inline-start:8px"') : '') + '</li>'; }).join('') + '</ul>' : '<p>עוד אין עדכונים. כל שינוי שמישהו ישמור יופיע כאן.</p>') + '</div>';
+    main.innerHTML = '<div class="wrap"><h2>עדכונים</h2><section><h3>ממשיכים לחפש</h3><p>' + (fresh().length ? (fresh().length === 1 ? 'יש עדכון אחד חדש' : 'יש ' + fresh().length + ' עדכונים חדשים') + ' מאז ההעתקה הקודמת במכשיר הזה. העתיקו אותם ל-Claude, והוא יחפש לפיהם קרובים ופרטים נוספים.' : 'אין עדכונים חדשים. אפשר להעתיק ל-Claude את הפרטים של כל מי שנפטר, לחיפוש כללי.') + '</p><div class="row" style="margin:12px 0 20px">' + act('ask', 'העתקה לחיפוש', 'btn main') + '</div></section>' + (D.log.length ? '<ul class="list">' + D.log.map(function (l) { return '<li>' + esc(l.text) + '<br><span class="soft">' + esc(l.by) + ', ' + when(l.at) + '</span>' + (P[l.person] ? ' ' + act('go', 'לדף של ' + esc(P[l.person].first), 'btn', 'data-id="' + esc(l.person) + '" style="min-height:44px;margin-inline-start:8px"') : '') + '</li>'; }).join('') + '</ul>' : '<p>עוד אין עדכונים. כל שינוי שמישהו ישמור יופיע כאן.</p>') + '</div>';
   }
 };
+/** רק על מי שנפטר מחפשים ברשת */
+function passed(p) { return !!p.death || /(^|\s)ז(״|"|''|׳׳)ל/.test(p.bio) || /(^|[.\n])\s*(הוא |היא )?(נפטרה?|קבורה?) /.test(p.bio); }
+function seekUrl(p) {
+  var q = ['"' + full(p) + '"', p.maiden.replace(/[?()]/g, '').trim(), p.place.replace(/\([^)]*\)/g, '').split(',')[0].trim(), 'ז״ל'].filter(Boolean).join(' ');
+  return 'https://www.google.com/search?q=' + encodeURIComponent(q);
+}
+/** שורה אחת על אדם, עם הקרובים שלו. על מי שחי נכתבים רק השם והקשרים */
+function brief(p) {
+  var nm = function (x) { return full(P[x]); }, b = [], put = function (t, v) { if (v && v.length) b.push(t + ': ' + (Array.isArray(v) ? v.join(', ') : v.replace(/\s+/g, ' '))); };
+  put('הורים', p.parents.map(nm)); put('בני זוג', couplesOf(p.id).map(function (c) { return nm(otherOf(c, p.id)); })); put('ילדים', kidsOf(p.id).map(nm)); put('אחים', sibsOf(p.id).map(nm));
+  if (passed(p)) {
+    put('שם קודם', p.maiden); put('לידה', p.birth); put('פטירה', p.death); put('מקום', p.place); put('סיפור', p.bio);
+    put('זיכרונות', D.memories.filter(function (m) { return m.person === p.id; }).map(function (m) { return m.text.replace(/\s+/g, ' '); }));
+    put('ממצאים קיימים', D.findings.filter(function (m) { return m.person === p.id; }).map(function (m) { return m.title || m.text.slice(0, 60); }));
+  }
+  return '- ' + full(p) + (passed(p) ? ' (נפטר/ה)' : '') + (b.length ? ' | ' + b.join('; ') : '');
+}
+/** מה השתנה מאז ההעתקה הקודמת במכשיר הזה */
+function fresh() {
+  var last = ''; try { last = localStorage.getItem('family-sent') || ''; } catch (e) {}
+  return D.log.filter(function (l) { return !last || l.at > last; });
+}
+function askText(list) {
+  var ids = uniq(list.map(function (l) { return l.person; }).filter(function (x) { return P[x]; })), near = [];
+  // ממי שהתעדכן ממשיכים לקרובים שנפטרו, כי עליהם אפשר לחפש
+  ids.forEach(function (x) { near = near.concat(P[x].parents, sibsOf(x), couplesOf(x).map(function (c) { return otherOf(c, x); })); });
+  var dead = D.people.filter(passed).map(function (p) { return p.id; });
+  near = uniq(ids.length ? near : dead).filter(function (x) { return !ids.includes(x) && passed(P[x]); });
+  return 'עדכונים מהעץ המשפחתי. בדוק מה אפשר לגלות על סמך זה, ותכין לי רשימה מוכנה ל״הוספה מרשימה״. לחפש ברשת רק את מי שנפטר.\n' +
+    (list.length ? '\nמה התחדש:\n' + list.map(function (l) { return '- ' + l.text + ' (' + l.by + ')'; }).join('\n') + '\n' : '') +
+    (ids.length ? '\nהאנשים שהתעדכנו:\n' + ids.map(function (x) { return brief(P[x]); }).join('\n') + '\n' : '') +
+    (near.length ? '\n' + (ids.length ? 'קרובים שלהם שנפטרו' : 'מי שנפטר') + ':\n' + near.map(function (x) { return brief(P[x]); }).join('\n') + '\n' : '');
+}
 function when(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('he-IL') + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); }
 
 function render() {
@@ -819,6 +852,16 @@ function bulk() {
 }
 
 var ACTS = {
+  ask: function () {
+    var list = fresh();
+    open('<h2>העתקה לחיפוש</h2><p>העתיקו את הטקסט והדביקו אותו בשיחה עם Claude. על מי שחי נכתבים רק השם והקשרים.</p><label for="f-ask">הטקסט<textarea id="f-ask" rows="10">' + esc(askText(list)) + '</textarea></label>' + foot('העתקה'), async function (f) {
+      var i = f.elements['f-ask']; i.select();
+      var ok = false; try { await navigator.clipboard.writeText(i.value); ok = true; } catch (e) { ok = document.execCommand('copy'); }
+      if (!ok) throw new Error('סמנו את הטקסט והעתיקו אותו ידנית.');
+      if (list.length) try { localStorage.setItem('family-sent', list.reduce(function (a, l) { return l.at > a ? l.at : a; }, '')); } catch (e) {}
+      dlg.close(); render(); toast('הועתק. אפשר להדביק בשיחה');
+    });
+  },
   bulk: function () { known(bulk); },
   close: function () { dlg.close(); },
   'in': function () { setZoom(zoom * 1.25, true); },
