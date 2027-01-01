@@ -705,7 +705,7 @@ var label = function (p) { var h = hint(p); return full(p) + (h ? ' (' + h + ')'
 var sorted = function (skip) { return D.people.filter(function (p) { return p.id !== skip; }).sort(function (a, b) { return full(a).localeCompare(full(b), 'he'); }); };
 
 /* ---------- הוספה מרשימה ----------
-   שורה לכל אדם שכבר בעץ:  שם (קרוב) + בן או בת זוג [מצב] : ילד, ילדה | פטירה 2015; אחים: דן, רות; ז״ל */
+   שורה לכל אדם שכבר בעץ:  שם (קרוב) + בן או בת זוג [מצב] : ילד, ילדה | פטירה 2015; אחים: דן, רות; ז״ל; ממצא: מה נמצא @ שם המקור @ https://... */
 var FIELD = { 'לידה': 'birth', 'פטירה': 'death', 'מקום': 'place', 'שם קודם': 'maiden', 'שם משפחה': 'last', 'סיפור': 'bio' };
 var LATE = /^ז(״|"|''|׳׳)ל$/;
 function person1(t) {
@@ -727,7 +727,7 @@ function plan(line, coming) {
   var t = line.replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/^\s*[-•*]\s*/, '').trim();
   var m = /^([^(+:|]+?)\s*(?:\(([^)]+)\))?\s*(?:\+\s*([^:|\[]+?)\s*(?:\[([^\]]+)\])?)?\s*(?::\s*([^|]+?))?\s*(?:\|\s*(.+))?$/.exec(t);
   if (!m || !(m[3] || m[5] || m[6])) throw new Error('לא הצלחנו להבין את השורה: ' + t);
-  var id = seek(m[1].trim(), m[2] && m[2].trim(), coming), o = { id: id, name: m[1].trim(), kids: [], sibs: [], had: [], patch: {} };
+  var id = seek(m[1].trim(), m[2] && m[2].trim(), coming), o = { id: id, name: m[1].trim(), kids: [], sibs: [], finds: [], had: [], patch: {} };
   if (m[4] && !STATUS.some(function (x) { return x[0] === m[4].trim(); })) throw new Error('מצב לא מוכר: ' + m[4]);
   if (m[3]) {
     o.mate = person1(m[3]); o.status = m[4] ? m[4].trim() : 'נשואים';
@@ -747,6 +747,12 @@ function plan(line, coming) {
   (m[6] || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) {
     var old = id ? P[id] : EMPTY;
     if (LATE.test(x)) { if (!/ז(״|"|''|׳׳)ל/.test(old.bio)) o.patch.bio = old.bio ? 'ז״ל. ' + old.bio : 'ז״ל'; return; }
+    if (/^ממצא/.test(x)) {
+      var f = x.replace(/^ממצא[\s:]*/, '').split(' @ ').map(function (y) { return y.trim(); });
+      if (!f[0] || (f[2] && !/^https?:\/\/\S+$/i.test(f[2]))) throw new Error('הממצא של ' + o.name + ' לא שלם.');
+      if (D.findings.some(function (y) { return y.person === id && y.text === f[0]; })) o.had.push('הממצא'); else o.finds.push({ text: f[0], title: f[1] || '', url: f[2] || '' });
+      return;
+    }
     if (/^אחים/.test(x)) { names(x.replace(/^אחים[\s:]*/, ''), id ? sibsOf(id) : [], o.sibs); return; }
     var key = Object.keys(FIELD).find(function (f) { return x.indexOf(f) === 0; });
     if (!key) throw new Error('פרט לא מוכר: ' + x);
@@ -763,6 +769,7 @@ function planText(o) {
   if (o.kids.length) b.push((o.kids.length > 1 ? 'ילדים: ' : 'ילד או ילדה: ') + o.kids.map(nm).join(', '));
   if (o.sibs.length) b.push((o.sibs.length > 1 ? 'אחים: ' : 'אח או אחות: ') + o.sibs.map(nm).join(', '));
   Object.keys(FIELD).forEach(function (f) { if (o.patch[FIELD[f]]) b.push(f + ': ' + o.patch[FIELD[f]]); });
+  o.finds.forEach(function (f) { b.push('ממצא: ' + f.text + (f.title ? ' (' + f.title + ')' : '')); });
   return b.join(' · ');
 }
 var count1 = function (o) { return (o.mate && !o.mateId ? 1 : 0) + o.kids.length + o.sibs.length; };
@@ -790,6 +797,7 @@ function bulk() {
         if (o.mate && !mate) { tick(); mate = await save('addRelative', { to: o.id, kind: 'spouse', status: o.status, fields: o.mate }); }
         for (var k = 0; k < o.kids.length; k++) { tick(); await save('addRelative', { to: o.id, kind: 'child', other: mate, fields: o.kids[k] }); }
         for (var j = 0; j < o.sibs.length; j++) { tick(); await save('addRelative', { to: o.id, kind: 'sibling', fields: o.sibs[j] }); }
+        for (var q = 0; q < o.finds.length; q++) await save('addFinding', { person: o.id, text: o.finds[q].text, title: o.finds[q].title, url: o.finds[q].url });
         if (Object.keys(o.patch).length) await save('savePerson', { id: o.id, fields: o.patch });
       } catch (e) { show(); throw new Error(e.message + ' מה שכבר נוסף נשמר. אפשר ללחוץ שוב, ורק מה שחסר יתווסף.'); }
     }
