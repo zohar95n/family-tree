@@ -760,7 +760,7 @@ function plan(line, coming) {
   var t = line.replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/^\s*[-•*]\s*/, '').trim();
   var m = /^([^(+:|]+?)\s*(?:\(([^)]+)\))?\s*(?:\+\s*([^:|\[]+?)\s*(?:\[([^\]]+)\])?)?\s*(?::\s*([^|]+?))?\s*(?:\|\s*(.+))?$/.exec(t);
   if (!m || !(m[3] || m[5] || m[6])) throw new Error('לא הצלחנו להבין את השורה: ' + t);
-  var id = seek(m[1].trim(), m[2] && m[2].trim(), coming), o = { id: id, name: m[1].trim(), kids: [], sibs: [], finds: [], had: [], kept: [], patch: {} };
+  var id = seek(m[1].trim(), m[2] && m[2].trim(), coming), o = { id: id, name: m[1].trim(), kids: [], sibs: [], finds: [], had: [], kept: [], link: [], patch: {} };
   if (m[4] && !STATUS.some(function (x) { return x[0] === m[4].trim(); })) throw new Error('מצב לא מוכר: ' + m[4]);
   if (m[3]) {
     o.mate = person1(m[3]); o.status = m[4] ? m[4].trim() : 'נשואים';
@@ -777,6 +777,11 @@ function plan(line, coming) {
     });
   };
   names(m[5] || '', id ? kidsOf(id) : [], o.kids);
+  // ילדים שכבר בעץ עם הורה אחד: בן או בת הזוג שבשורה נרשמים כהורה השני
+  if (o.mate && m[5]) {
+    var said = m[5].split(',').map(function (x) { return person1(x.trim()).first; });
+    o.link = (id ? kidsOf(id) : []).filter(function (x) { return said.includes(P[x].first) && P[x].parents.length === 1; });
+  }
   (m[6] || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) {
     var old = id ? P[id] : EMPTY;
     if (LATE.test(x)) { var b = o.patch.bio || old.bio; if (!/ז(״|"|''|׳׳)ל/.test(b)) o.patch.bio = b ? 'ז״ל. ' + b : 'ז״ל'; return; }
@@ -804,6 +809,7 @@ function planText(o) {
   var b = [], nm = function (x) { return (x.first + ' ' + x.last).trim() + (x.bio ? ' ז״ל' : ''); };
   if (o.mate && !o.mateId) b.push((o.status === 'נשואים' ? 'בן או בת זוג: ' : o.status + ': ') + nm(o.mate));
   if (o.kids.length) b.push((o.kids.length > 1 ? 'ילדים: ' : 'ילד או ילדה: ') + o.kids.map(nm).join(', '));
+  if (o.link.length) b.push(o.mate.first + ' יירשם/תירשם כהורה של ' + o.link.map(function (x) { return P[x].first; }).join(', '));
   if (o.sibs.length) b.push((o.sibs.length > 1 ? 'אחים: ' : 'אח או אחות: ') + o.sibs.map(nm).join(', '));
   Object.keys(FIELD).forEach(function (f) { if (o.patch[FIELD[f]]) b.push(f + ': ' + o.patch[FIELD[f]]); });
   o.finds.forEach(function (f) { b.push('ממצא: ' + f.text + (f.title ? ' (' + f.title + ')' : '')); });
@@ -832,6 +838,7 @@ function bulk() {
       try {
         o = plan(lines[i]); mate = o.mateId;
         if (o.mate && !mate) { tick(); mate = await save('addRelative', { to: o.id, kind: 'spouse', status: o.status, fields: o.mate }); }
+        for (var h = 0; h < o.link.length; h++) await save('addRelative', { to: o.link[h], kind: 'parent', existing: mate });
         for (var k = 0; k < o.kids.length; k++) { tick(); await save('addRelative', { to: o.id, kind: 'child', other: mate, fields: o.kids[k] }); }
         for (var j = 0; j < o.sibs.length; j++) { tick(); await save('addRelative', { to: o.id, kind: 'sibling', fields: o.sibs[j] }); }
         for (var q = 0; q < o.finds.length; q++) await save('addFinding', { person: o.id, text: o.finds[q].text, title: o.finds[q].title, url: o.finds[q].url });
