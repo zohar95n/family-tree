@@ -177,7 +177,7 @@ function take(d) {
   D.people.forEach(function (p) { P[p.id] = p; });
   // חיתוכי פנים משמשים רק כתמונה ראשית, ולא מופיעים באלבום
   D.photos = D.photos.filter(function (f) { return f.caption !== FACE; });
-  D.people.forEach(function (p) { p.parents = p.parents.filter(function (x) { return P[x]; }); });
+  D.people.forEach(function (p) { p.gone = p.parents.filter(function (x) { return !P[x]; }); p.parents = p.parents.filter(function (x) { return P[x]; }); });
   D.couples = D.couples.filter(function (c) { return P[c.a] && P[c.b]; });
   if (!P[focus]) focus = D.people[0] ? D.people[0].id : '';
   tones();
@@ -185,6 +185,9 @@ function take(d) {
 }
 async function save(action, data) {
   data.by = who;
+  // הורה שהוסר מהעץ עוד רשום בגיליון. מנתקים אותו קודם, כדי שקרובים חדשים לא יתחברו אליו
+  var base = action === 'addRelative' && P[data.to];
+  if (base) for (var i = 0; i < base.gone.length; i++) await call('unlink', { kind: 'parent', id: base.id, other: base.gone[i], by: who });
   var d = await call(action, data);
   take(d);
   return d.newId;
@@ -781,8 +784,9 @@ function bulk() {
     if (bad) throw bad.error;
     var all = todo.reduce(function (a, o) { return a + count1(o); }, 0);
     for (var i = 0; i < lines.length; i++) {
-      var o = plan(lines[i]), mate = o.mateId, tick = function () { b.textContent = 'מוסיף ' + Math.min(++n, all) + ' מתוך ' + all + '…'; };
+      var o, mate, tick = function () { b.textContent = 'מוסיף ' + Math.min(++n, all) + ' מתוך ' + all + '…'; };
       try {
+        o = plan(lines[i]); mate = o.mateId;
         if (o.mate && !mate) { tick(); mate = await save('addRelative', { to: o.id, kind: 'spouse', status: o.status, fields: o.mate }); }
         for (var k = 0; k < o.kids.length; k++) { tick(); await save('addRelative', { to: o.id, kind: 'child', other: mate, fields: o.kids[k] }); }
         for (var j = 0; j < o.sibs.length; j++) { tick(); await save('addRelative', { to: o.id, kind: 'sibling', fields: o.sibs[j] }); }
