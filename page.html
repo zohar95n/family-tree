@@ -697,7 +697,8 @@ var ACTS = {
   },
   halves: function () { pairMode = true; halve(focus); },
   share: function () {
-    var link = D.link;
+    // כתובת קריאה שמפנה לאתר. הסיסמה אחרי ה-# לא נשלחת ל-GitHub
+    var link = D.link.indexOf('AKfycbwTrvi4ZRsqjz5zmRnjd3WQHjHzhAinbOpHnkoXo9YYD4WVfk5uru') > 0 && /^[0-9a-f]{32}$/.test(KEY) ? 'https://zohar95n.github.io/family-tree/#' + KEY : D.link;
     open('<h2>שיתוף האתר</h2><p>כל מי שיש לו הקישור יכול לראות את העץ, לעדכן ולהוסיף תמונות. שלחו אותו רק למשפחה.</p>' + (link ? '<label for="f-link">ההודעה לשליחה. אפשר לשנות אותה לפני ההעתקה<textarea id="f-link" rows="7">' + esc('העץ המשפחתי שלנו 🌳\nחפשו את עצמכם, לחצו על השם, והוסיפו תמונות, תאריכים וסיפורים. לא צריך חשבון או סיסמה.\nהקישור למשפחה בלבד, בבקשה לא להעביר הלאה:\n' + link) + '</textarea></label>' + foot('העתקת ההודעה') : '<p>הקישור יופיע כאן אחרי ההתקנה.</p>' + foot('הבנתי')) + '<p class="soft">העדכונים נרשמים בשם: ' + esc(who || 'עוד לא נבחר') + '. ' + '</p>' + act('rename', 'החלפת השם שלי', 'btn', 'type="button"'), async function (f) {
       if (!link) return dlg.close();
       var i = f.elements['f-link']; i.select();
