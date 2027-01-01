@@ -97,6 +97,8 @@ dialog h2{font-size:34px}
 dialog::backdrop{background:#141b18b8}
 dialog form>*+*{margin-top:18px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+#crop{display:block;width:min(100%,340px,48dvh);aspect-ratio:1;margin:18px auto 0;touch-action:none;cursor:grab;border-radius:3px}#crop:active{cursor:grabbing}
+input[type=range]{padding:0;border:0;min-height:44px;accent-color:#24473a;background:none}
 #big{display:block;max-width:100%;max-height:52dvh;margin:0 auto}
 .pick{display:flex;flex-wrap:wrap;gap:8px;max-height:190px;overflow:auto;padding:4px}
 .pick label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:3px;padding:4px 13px;min-height:44px;font-weight:400}
@@ -153,6 +155,7 @@ function tones() {
 }
 var color = function (id) { return COLORS[(TONE[id] || 0) % COLORS.length]; };
 var tone = function (id) { return '--c:' + color(id); };
+var FACE = '(חיתוך פנים לתמונה ראשית)';
 var main = document.getElementById('main'), dlg = document.getElementById('dlg'), toastEl = document.getElementById('toast');
 try { who = localStorage.getItem('family-who') || ''; } catch (e) {}
 
@@ -172,6 +175,8 @@ function call(action, data) {
 function take(d) {
   D = d; P = {}; loadedAt = Date.now();
   D.people.forEach(function (p) { P[p.id] = p; });
+  // חיתוכי פנים משמשים רק כתמונה ראשית, ולא מופיעים באלבום
+  D.photos = D.photos.filter(function (f) { return f.caption !== FACE; });
   D.people.forEach(function (p) { p.parents = p.parents.filter(function (x) { return P[x]; }); });
   D.couples = D.couples.filter(function (c) { return P[c.a] && P[c.b]; });
   if (!P[focus]) focus = D.people[0] ? D.people[0].id : '';
@@ -777,11 +782,13 @@ var picked = function (f) { return [].slice.call(f.querySelectorAll('[name=who]:
 function upload(sel) {
   known(function () {
     open('<h2>הוספת תמונות</h2><label for="f-files">בחרו תמונה אחת או יותר<input id="f-files" name="files" type="file" accept="image/*" multiple required></label>' + picker(sel) + field('caption', 'כיתוב', '', 'placeholder="איפה זה, מה קורה" maxlength="300"') + field('year', 'שנה', '', 'placeholder="למשל 1975 בערך" maxlength="40"') + foot('העלאה'), async function (f) {
+      var bare = sel[0] && !P[sel[0]].portrait, first = null;
       var files = [].slice.call(f.elements.files.files), b = f.querySelector('[type=submit]'), n = files.length;
       for (var i = 0; i < n; i++) {
         b.textContent = n > 1 ? 'מעלה ' + (i + 1) + ' מתוך ' + n + '…' : 'מעלה…';
         try {
           var im = await read(files[i]);
+          first = first || im;
           await save('addPhoto', { full: shrink(im, 1600, .85), thumb: shrink(im, 360, .78), caption: f.elements.caption.value, year: f.elements.year.value, people: picked(f) });
         } catch (x) {
           // מה שכבר עלה לא יעלה שוב בניסיון הבא
@@ -789,9 +796,15 @@ function upload(sel) {
           throw new Error((i ? i + ' תמונות כבר עלו. ' : '') + '״' + files[i].name + '״ לא עלתה: ' + x.message);
         }
       }
+      var who1 = picked(f);
       done(n > 1 ? n + ' תמונות נוספו' : 'התמונה נוספה');
+      // למי שעוד אין תמונה בעץ, ממקמים מיד את הפנים
+      if (bare && who1.includes(sel[0])) crop(sel[0], first);
     });
   });
+}
+function load(b64) {
+  return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('התמונה לא נטענה. נסו שוב.')); }; im.src = 'data:image/jpeg;base64,' + b64; });
 }
 function read(file) {
   return new Promise(function (ok, no) {
@@ -800,20 +813,61 @@ function read(file) {
     im.src = u;
   });
 }
-function shrink(im, max, q) {
-  var k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
-  var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+/** box: החלק מהתמונה שלוקחים. בלי box לוקחים את כולה */
+function shrink(im, max, q, box) {
+  box = box || [0, 0, im.naturalWidth, im.naturalHeight];
+  var k = Math.min(1, max / Math.max(box[2], box[3])), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(box[2] * k)); c.height = Math.max(1, Math.round(box[3] * k));
+  var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, box[0], box[1], box[2], box[3], 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', q).split(',')[1];
+}
+/** חלון מיקום הפנים: גוררים, מגדילים, והעיגול הוא מה שיופיע בעץ */
+function crop(pid, im) {
+  var w = im.naturalWidth, h = im.naturalHeight, min = Math.min(w, h), size = min, cx = w / 2, cy = h > w ? h * .4 : h / 2;
+  open('<h2>הפנים של ' + esc(P[pid].first) + '</h2><p>גררו את התמונה והגדילו עד שהפנים בתוך העיגול. כך זה ייראה בעץ.</p><canvas id="crop" width="640" height="640" tabindex="0" role="img" aria-label="מיקום הפנים. אפשר להזיז במקשי החיצים"></canvas><label for="f-zoom">הגדלה<input id="f-zoom" type="range" min="1" max="8" step="0.01" value="1"></label><div class="row"><button type="submit" class="btn main">שמירה בעץ</button>' + act('close', 'לא עכשיו', 'btn', 'type="button"') + '</div>', async function () {
+    var box = [cx - size / 2, cy - size / 2, size, size];
+    var id = await save('addPhoto', { full: shrink(im, 900, .88, box), thumb: shrink(im, 360, .82, box), caption: FACE, year: '', people: [pid] });
+    if (P[pid].portrait !== id) await save('setPortrait', { id: id, person: pid });
+    done('התמונה מופיעה עכשיו בעץ');
+  });
+  var c = document.getElementById('crop'), x = c.getContext('2d'), z = document.getElementById('f-zoom'), pts = {}, gap = 0;
+  var draw = function () {
+    size = min / z.value;
+    cx = Math.max(size / 2, Math.min(w - size / 2, cx)); cy = Math.max(size / 2, Math.min(h - size / 2, cy));
+    // מחוץ לעיגול רואים את המשך התמונה, מוחשך
+    var k = 560 / size;
+    x.fillStyle = '#1d2823'; x.fillRect(0, 0, 640, 640);
+    x.drawImage(im, 320 - cx * k, 320 - cy * k, w * k, h * k);
+    x.fillStyle = 'rgba(20,27,24,.66)'; x.beginPath(); x.rect(0, 0, 640, 640); x.moveTo(600, 320); x.arc(320, 320, 280, 0, Math.PI * 2, true); x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 4; x.beginPath(); x.arc(320, 320, 280, 0, Math.PI * 2); x.stroke();
+  };
+  var move = function (dx, dy) { var k = size / (c.clientWidth * .875); cx -= dx * k; cy -= dy * k; draw(); };
+  var wide = function () { var v = Object.keys(pts).map(function (i) { return pts[i]; }); return v.length > 1 ? Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]) : 0; };
+  c.addEventListener('pointerdown', function (e) { c.setPointerCapture(e.pointerId); pts[e.pointerId] = [e.clientX, e.clientY]; gap = wide(); });
+  c.addEventListener('pointermove', function (e) {
+    var p = pts[e.pointerId]; if (!p) return;
+    var n = Object.keys(pts).length, dx = e.clientX - p[0], dy = e.clientY - p[1];
+    pts[e.pointerId] = [e.clientX, e.clientY];
+    if (n > 1) { var g = wide(); if (gap) z.value = z.value * g / gap; gap = g; }
+    move(dx / n, dy / n);
+  });
+  ['pointerup', 'pointercancel'].forEach(function (t) { c.addEventListener(t, function (e) { delete pts[e.pointerId]; gap = wide(); }); });
+  c.addEventListener('wheel', function (e) { e.preventDefault(); z.value = z.value * (e.deltaY < 0 ? 1.08 : .92); draw(); }, { passive: false });
+  c.addEventListener('keydown', function (e) { var d = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key]; if (d) { e.preventDefault(); move(d[0], d[1]); } });
+  z.addEventListener('input', draw);
+  draw();
 }
 async function photo(id) {
   var ph = byId(D.photos, id), tags = ph.people.filter(function (x) { return P[x]; });
-  open('<img id="big" alt="' + esc(ph.caption) + '"' + (thumbs[id] ? ' src="data:image/jpeg;base64,' + thumbs[id] + '"' : '') + '><h2 style="font-size:24px">' + esc(ph.caption || 'תמונה') + (ph.year ? ' (' + esc(ph.year) + ')' : '') + '</h2><p>' + (tags.length ? tags.map(function (x) { return esc(full(P[x])); }).join(', ') : 'עוד לא סומן מי בתמונה.') + '</p><p class="soft">העלה/תה: ' + esc(ph.by) + ', ' + when(ph.at) + '</p><div class="row"><button type="submit" class="btn main">סגירה</button><button type="button" class="btn" id="b-edit">עריכה וסימון אנשים</button>' + tags.slice(0, 8).map(function (x) { return P[x].portrait === id ? '' : '<button type="button" class="btn" data-por="' + esc(x) + '">תמונה ראשית של ' + esc(P[x].first) + '</button>'; }).join('') + '<button type="button" class="btn" id="b-del">הסרה</button></div>', async function () { dlg.close(); });
+  open('<img id="big" alt="' + esc(ph.caption) + '"' + (thumbs[id] ? ' src="data:image/jpeg;base64,' + thumbs[id] + '"' : '') + '><h2 style="font-size:24px">' + esc(ph.caption || 'תמונה') + (ph.year ? ' (' + esc(ph.year) + ')' : '') + '</h2><p>' + (tags.length ? tags.map(function (x) { return esc(full(P[x])); }).join(', ') : 'עוד לא סומן מי בתמונה.') + '</p><p class="soft">העלה/תה: ' + esc(ph.by) + ', ' + when(ph.at) + '</p><div class="row"><button type="submit" class="btn main">סגירה</button><button type="button" class="btn" id="b-edit">עריכה וסימון אנשים</button>' + tags.slice(0, 12).map(function (x) { return '<button type="button" class="btn" data-por="' + esc(x) + '">תמונה ראשית של ' + esc(P[x].first) + '</button>'; }).join('') + '<button type="button" class="btn" id="b-del">הסרה</button></div>', async function () { dlg.close(); });
   document.getElementById('b-edit').onclick = function () { known(function () {
     open('<h2>פרטי התמונה</h2>' + picker(tags) + field('caption', 'כיתוב', ph.caption, 'maxlength="300"') + field('year', 'שנה', ph.year, 'maxlength="40"') + foot('שמירה'), async function (f) { await save('editPhoto', { id: id, caption: f.elements.caption.value, year: f.elements.year.value, people: picked(f) }); done('התמונה עודכנה'); });
   }); };
   document.getElementById('b-del').onclick = function () { known(function () { sure('להסיר את התמונה מהאתר?', 'הקובץ עצמו נשאר בתיקיית התמונות ב-Google Drive.', 'הסרה', async function () { await save('deletePhoto', { id: id }); done('התמונה הוסרה'); }); }); };
-  dlg.querySelectorAll('[data-por]').forEach(function (b) { b.onclick = function () { known(async function () { try { b.disabled = true; await save('setPortrait', { id: id, person: b.dataset.por }); done('התמונה הראשית הוחלפה'); } catch (e) { toast(e.message); b.disabled = false; } }); }; });
+  dlg.querySelectorAll('[data-por]').forEach(function (b) { b.onclick = function () { known(async function () {
+    try { b.disabled = true; var got = await call('images', { ids: [id], full: true }); if (!got[id]) throw new Error('התמונה לא נטענה. נסו שוב.'); crop(b.dataset.por, await load(got[id])); }
+    catch (e) { toast(e.message); b.disabled = false; }
+  }); }; });
   try { var got = await call('images', { ids: [id], full: true }), im = document.getElementById('big'); if (got[id] && im) im.src = 'data:image/jpeg;base64,' + got[id]; } catch (e) {}
 }
 
