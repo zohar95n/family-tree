@@ -534,7 +534,7 @@ var VIEWS = {
       '</div>';
   },
   all: function () {
-    main.innerHTML = '<div class="wrap"><h2>כולם</h2><label for="q">חיפוש לפי שם, מקום או סיפור<input id="q" type="search" autocomplete="off"></label><p class="soft" id="count"></p><div class="people" id="people"></div></div>';
+    main.innerHTML = '<div class="wrap"><div class="row" style="justify-content:space-between"><h2>כולם</h2>' + act('bulk', 'הוספה מרשימה') + '</div><label for="q">חיפוש לפי שם, מקום או סיפור<input id="q" type="search" autocomplete="off"></label><p class="soft" id="count"></p><div class="people" id="people"></div></div>';
     var q = document.getElementById('q'), show = function () {
       var t = q.value.trim(), list = D.people.filter(function (p) { return !t || [p.first, p.last, p.maiden, p.place, p.bio].join(' ').includes(t); }).sort(function (a, b) { return full(a).localeCompare(full(b), 'he'); });
       document.getElementById('count').textContent = list.length === 1 ? 'אדם אחד' : list.length + ' אנשים';
@@ -688,7 +688,85 @@ function sure(title, text, label, run) {
 var label = function (p) { var h = hint(p); return full(p) + (h ? ' (' + h + ')' : ''); };
 var sorted = function (skip) { return D.people.filter(function (p) { return p.id !== skip; }).sort(function (a, b) { return full(a).localeCompare(full(b), 'he'); }); };
 
+/* ---------- הוספה מרשימה ----------
+   שורה לכל אדם שכבר בעץ:  שם (קרוב) + בן או בת זוג [מצב] : ילד, ילדה | פטירה 2015; לידה 1950 */
+var FIELD = { 'לידה': 'birth', 'פטירה': 'death', 'מקום': 'place', 'שם קודם': 'maiden', 'שם משפחה': 'last' };
+function person1(t) {
+  var late = /\s*ז(״|"|''|׳׳)ל\s*$/, n = t.replace(late, '').trim(), i = n.indexOf(' ');
+  return { first: i < 0 || /[()]/.test(n) ? n : n.slice(0, i), last: i < 0 || /[()]/.test(n) ? '' : n.slice(i + 1), bio: late.test(t) ? 'ז״ל' : '' };
+}
+function seek(name, hint) {
+  var list = D.people.filter(function (p) { return full(p) === name || p.first === name; });
+  if (hint) list = list.filter(function (p) {
+    return p.parents.concat(kidsOf(p.id), sibsOf(p.id), couplesOf(p.id).map(function (c) { return otherOf(c, p.id); })).some(function (x) { return P[x].first === hint || full(P[x]) === hint; });
+  });
+  if (list.length === 1) return list[0].id;
+  throw new Error(list.length ? 'יש בעץ כמה אנשים בשם ' + name + '. הוסיפו בסוגריים שם של קרוב, למשל ' + name + ' (דוד)' : 'לא נמצא בעץ: ' + name + (hint ? ' (' + hint + ')' : ''));
+}
+/** מפרק שורה אחת, ומחזיר מה חסר בעץ לפי מצבו עכשיו */
+function plan(line) {
+  var t = line.replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/^\s*[-•*]\s*/, '').trim();
+  var m = /^([^(+:|]+?)\s*(?:\(([^)]+)\))?\s*(?:\+\s*([^:|\[]+?)\s*(?:\[([^\]]+)\])?)?\s*(?::\s*([^|]+?))?\s*(?:\|\s*(.+))?$/.exec(t);
+  if (!m || !(m[3] || m[5] || m[6])) throw new Error('לא הצלחנו להבין את השורה: ' + t);
+  var id = seek(m[1].trim(), m[2] && m[2].trim()), o = { id: id, kids: [], had: [], patch: {} };
+  if (m[4] && !STATUS.some(function (x) { return x[0] === m[4].trim(); })) throw new Error('מצב לא מוכר: ' + m[4]);
+  if (m[3]) {
+    o.mate = person1(m[3]); o.status = m[4] ? m[4].trim() : 'נשואים';
+    o.mateId = couplesOf(id).map(function (c) { return otherOf(c, id); }).find(function (x) { return P[x].first === o.mate.first; }) || '';
+    if (o.mateId) o.had.push(o.mate.first);
+  } else {
+    var now = couplesOf(id).filter(function (c) { return c.status !== 'לשעבר'; });
+    o.mateId = m[5] && now.length === 1 ? otherOf(now[0], id) : '';
+  }
+  (m[5] || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) {
+    var k = person1(x);
+    if (kidsOf(id).some(function (y) { return P[y].first === k.first; })) o.had.push(k.first); else o.kids.push(k);
+  });
+  (m[6] || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) {
+    var key = Object.keys(FIELD).find(function (f) { return x.indexOf(f) === 0; });
+    if (!key) throw new Error('פרט לא מוכר: ' + x);
+    var v = x.slice(key.length).replace(/^[\s:]+/, ''), old = P[id][FIELD[key]];
+    if (old && old !== v) throw new Error('ל' + P[id].first + ' כבר רשום ' + key + ': ' + old);
+    if (!old) o.patch[FIELD[key]] = v;
+  });
+  return o;
+}
+function planText(o) {
+  var b = [], nm = function (x) { return (x.first + ' ' + x.last).trim() + (x.bio ? ' ז״ל' : ''); };
+  if (o.mate && !o.mateId) b.push((o.status === 'נשואים' ? 'בן או בת זוג: ' : o.status + ': ') + nm(o.mate));
+  if (o.kids.length) b.push((o.kids.length > 1 ? 'ילדים: ' : 'ילד או ילדה: ') + o.kids.map(nm).join(', '));
+  Object.keys(FIELD).forEach(function (f) { if (o.patch[FIELD[f]]) b.push(f + ': ' + o.patch[FIELD[f]]); });
+  return b.join(' · ');
+}
+var count1 = function (o) { return (o.mate && !o.mateId ? 1 : 0) + o.kids.length; };
+function bulk() {
+  open('<h2>הוספה מרשימה</h2><p>שורה לכל אדם שכבר בעץ. בסוגריים כותבים שם של קרוב שלו, כדי שלא נתבלבל.</p><label for="f-list">הרשימה<textarea id="f-list" name="list" rows="7" required placeholder="דנה (יוסי) + אבי : נועה, גיל"></textarea></label><ul class="list" id="plan"></ul>' + foot('הוספה לעץ'), async function (f) {
+    var lines = text(), n = 0, b = f.querySelector('[type=submit]');
+    lines.forEach(plan);
+    var all = lines.reduce(function (a, l) { return a + count1(plan(l)); }, 0);
+    for (var i = 0; i < lines.length; i++) {
+      var o = plan(lines[i]), mate = o.mateId, tick = function () { b.textContent = 'מוסיף ' + Math.min(++n, all) + ' מתוך ' + all + '…'; };
+      try {
+        if (o.mate && !mate) { tick(); mate = await save('addRelative', { to: o.id, kind: 'spouse', status: o.status, fields: o.mate }); }
+        for (var k = 0; k < o.kids.length; k++) { tick(); await save('addRelative', { to: o.id, kind: 'child', other: mate, fields: o.kids[k] }); }
+        if (Object.keys(o.patch).length) await save('savePerson', { id: o.id, fields: o.patch });
+      } catch (e) { show(); throw new Error(e.message + ' מה שכבר נוסף נשמר. אפשר ללחוץ שוב, ורק מה שחסר יתווסף.'); }
+    }
+    treePos = null; done(n ? n + ' בני משפחה נוספו לעץ' : 'העץ עודכן');
+  });
+  var box = document.getElementById('f-list'), out = document.getElementById('plan');
+  var text = function () { return box.value.split('\n').filter(function (l) { return l.trim(); }); };
+  var show = function () {
+    out.innerHTML = text().map(function (l) {
+      try { var o = plan(l), t = planText(o); return '<li><b>' + esc(full(P[o.id])) + '</b><br>' + esc(t || 'אין מה להוסיף') + (o.had.length ? '<br><span class="soft">כבר בעץ: ' + esc(o.had.join(', ')) + '</span>' : '') + '</li>'; }
+      catch (e) { return '<li class="err">' + esc(e.message) + '</li>'; }
+    }).join('');
+  };
+  box.addEventListener('input', show);
+}
+
 var ACTS = {
+  bulk: function () { known(bulk); },
   close: function () { dlg.close(); },
   'in': function () { setZoom(zoom * 1.25, true); },
   out: function () { setZoom(zoom / 1.25, true); },
