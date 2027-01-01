@@ -176,7 +176,7 @@ function take(d) {
   D.couples = D.couples.filter(function (c) { return P[c.a] && P[c.b]; });
   if (!P[focus]) focus = D.people[0] ? D.people[0].id : '';
   tones();
-  document.getElementById('stats').textContent = D.people.length + ' בני משפחה' + (D.photos.length ? ' · ' + (D.photos.length === 1 ? 'תמונה אחת' : D.photos.length + ' תמונות') : '') + (D.memories.length ? ' · ' + (D.memories.length === 1 ? 'זיכרון אחד' : D.memories.length + ' זיכרונות') : '');
+  document.getElementById('stats').textContent = D.people.filter(function (p) { return !/\?/.test(p.first); }).length + ' בני משפחה' + (D.photos.length ? ' · ' + (D.photos.length === 1 ? 'תמונה אחת' : D.photos.length + ' תמונות') : '') + (D.memories.length ? ' · ' + (D.memories.length === 1 ? 'זיכרון אחד' : D.memories.length + ' זיכרונות') : '');
 }
 async function save(action, data) {
   data.by = who;
