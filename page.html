@@ -757,8 +757,8 @@ function plan(line, coming) {
     var key = Object.keys(FIELD).find(function (f) { return x.indexOf(f) === 0; });
     if (!key) throw new Error('פרט לא מוכר: ' + x);
     var v = x.slice(key.length).replace(/^[\s:]+/, ''), was = old[FIELD[key]];
-    // פרט שסומן בסימן שאלה אפשר לאשר או לתקן
-    if (was && was !== v && !/\?/.test(was)) throw new Error('ל' + o.name + ' כבר רשום ' + key + ': ' + was);
+    // פרט שסומן בסימן שאלה או ב״לבדיקה״ אפשר לאשר או לתקן
+    if (was && was !== v && !/\?|^לבדיקה/.test(was)) throw new Error('ל' + o.name + ' כבר רשום ' + key + ': ' + was);
     if (was !== v) o.patch[FIELD[key]] = v;
   });
   return o;
